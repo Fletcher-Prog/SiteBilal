@@ -9,6 +9,7 @@
     "dev:client": "vite",
     "build": "vite build",
     "start": "npx tsx src/server/index.ts",
+    "init:client": "npx tsx src/server/init-client.ts",
     "test": "npx playwright test",
     "test:api": "npx playwright test --project=api",
     "test:e2e": "npx playwright test --project=e2e"

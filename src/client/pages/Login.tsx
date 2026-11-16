@@ -2,11 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../App.js';
 
-const USERS = [
-  { name: 'Bilel', email: 'bilel@vitritrack.fr', cls: 'bg-blue-100 text-blue-800' },
-  { name: 'Oussama', email: 'oussama@vitritrack.fr', cls: 'bg-amber-100 text-amber-800' },
-];
-
 export default function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
@@ -41,35 +36,14 @@ export default function Login() {
           </svg>
           <span className="font-bold text-3xl text-teal-700">VitriTrack</span>
         </div>
-        <p className="text-center text-sm text-slate-500 mb-5">Gestion des vitrines réfrigérantes · Bilel &amp; Oussama</p>
-
-        <div className="space-y-2">
-          {USERS.map((u) => (
-            <button
-              key={u.name}
-              type="button"
-              onClick={() => { setEmail(u.email); setPassword('admin123'); setError(''); }}
-              className="w-full flex items-center gap-3 border border-slate-200 rounded-lg px-3 py-2 text-left hover:bg-slate-50"
-            >
-              <span className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold ${u.cls}`}>{u.name[0]}</span>
-              <span>
-                <strong className="block">{u.name}</strong>
-                <span className="text-xs text-slate-500">{u.email}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 text-xs text-slate-400 my-4">
-          <span className="flex-1 h-px bg-slate-200" />ou par email<span className="flex-1 h-px bg-slate-200" />
-        </div>
+        <p className="text-center text-sm text-slate-500 mb-5">Gestion des vitrines réfrigérantes</p>
 
         <form onSubmit={submit} className="space-y-3">
-          <label className="block text-sm font-medium text-slate-700">Email
-            <input className="mt-1 w-full border border-slate-300 rounded-md px-3 py-2 font-normal" type="email" placeholder="bilel@vitritrack.fr" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label className="block text-sm font-medium text-slate-700">Identifiant ou email
+            <input className="mt-1 w-full border border-slate-300 rounded-md px-3 py-2 font-normal" type="text" name="identifiant" autoComplete="username" autoCapitalize="none" placeholder="Nom du compte ou email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
           <label className="block text-sm font-medium text-slate-700">Mot de passe
-            <input className="mt-1 w-full border border-slate-300 rounded-md px-3 py-2 font-normal" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input className="mt-1 w-full border border-slate-300 rounded-md px-3 py-2 font-normal" type="password" name="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </label>
           {error && <div className="bg-red-100 text-red-800 rounded-md px-3 py-2 text-sm">{error}</div>}
           <button disabled={busy} className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold rounded-md py-2" type="submit">Se connecter</button>

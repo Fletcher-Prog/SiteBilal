@@ -77,6 +77,7 @@ export default function Parametres() {
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'user', permissions: ['planning'] as string[] });
   const [editAccess, setEditAccess] = useState<{ id: number; role: string; permissions: string[] } | null>(null);
+  const [pwdEdit, setPwdEdit] = useState<{ id: number; value: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState('');
@@ -128,6 +129,12 @@ export default function Parametres() {
     try { replaceUser(await api.patch(`/auth/users/${editAccess.id}`, { role: editAccess.role, permissions: editAccess.permissions })); setEditAccess(null); }
     catch (err: any) { setError(err.message); }
   };
+  const savePassword = async () => {
+    if (!pwdEdit) return;
+    setError(''); setOk('');
+    try { await api.patch(`/auth/users/${pwdEdit.id}`, { password: pwdEdit.value }); setPwdEdit(null); setOk('comptes'); }
+    catch (err: any) { setError(err.message); }
+  };
   const accessSummary = (u: any) => u.role === 'admin' ? 'Accès complet'
     : (u.permissions || []).length ? PERMISSIONS.filter((p) => u.permissions.includes(p.key)).map((p) => p.label.split(' (')[0]).join(', ') : 'Aucun accès';
   const deleteUser = async (u: any) => {
@@ -163,6 +170,7 @@ export default function Parametres() {
           {seesAccounts && <div className={`${card} p-5`} data-testid="comptes">
             <h2 className="text-base font-semibold mb-1">Comptes utilisateurs</h2>
             <p className="mb-3 text-xs text-slate-500">Choisissez pour chaque compte les onglets qu'il peut voir. « Gestion des comptes » permet de voir et gérer les comptes.</p>
+            {ok === 'comptes' && <div className="mb-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700" role="status">Mot de passe modifié.</div>}
             {users.length === 0 && <p className="text-slate-500 mb-3">Aucun compte.</p>}
             <ul className="mb-3 divide-y divide-slate-100">
               {users.map((u) => (
@@ -175,6 +183,7 @@ export default function Parametres() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <span className={`rounded-full px-2 py-0.5 text-xs ${isActive(u) ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{isActive(u) ? 'Actif' : 'Désactivé'}</span>
+                      {isAdmin && <button type="button" className={btnGhost} onClick={() => setPwdEdit(pwdEdit?.id === u.id ? null : { id: u.id, value: '' })}>Mot de passe</button>}
                       {u.id !== me?.id && <>
                         <button type="button" className={btnGhost} onClick={() => setEditAccess(editAccess?.id === u.id ? null : { id: u.id, role: u.role, permissions: u.permissions || [] })}>Accès</button>
                         <button type="button" className={btnGhost} onClick={() => toggleUser(u)}>{isActive(u) ? 'Désactiver' : 'Activer'}</button>
@@ -182,6 +191,16 @@ export default function Parametres() {
                       </>}
                     </div>
                   </div>
+                  {pwdEdit && pwdEdit.id === u.id && (
+                    <div className="mt-2 flex flex-wrap items-end gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+                      <label className="min-w-[200px] flex-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Nouveau mot de passe {u.id === me?.id ? '(le vôtre)' : `de ${u.name}`}
+                        <input name="new-password" type="text" autoComplete="new-password" minLength={8} value={pwdEdit.value} onChange={(e) => setPwdEdit({ id: u.id, value: e.target.value })} className={inputCls + ' mt-1 font-normal normal-case tracking-normal'} placeholder="8 caractères minimum" />
+                      </label>
+                      <button type="button" className={btnPrimary} disabled={pwdEdit.value.length < 8} onClick={savePassword}>Enregistrer le mot de passe</button>
+                      <button type="button" className={btnGhost} onClick={() => setPwdEdit(null)}>Annuler</button>
+                    </div>
+                  )}
                   {editAccess && editAccess.id === u.id && (
                     <div className="mt-2">
                       <AccessEditor role={editAccess.role} perms={editAccess.permissions} allowed={grantable} onChange={(role, permissions) => setEditAccess({ id: editAccess.id, role, permissions })} />

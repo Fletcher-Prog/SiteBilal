@@ -38,7 +38,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: email.includes('@') ? email.split('@')[0].replace(/^./, (c) => c.toUpperCase()) : email, email, password }),
+      body: JSON.stringify({ identifiant: email.trim(), password }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Identifiants invalides');

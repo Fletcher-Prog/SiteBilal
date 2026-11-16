@@ -99,10 +99,10 @@ test.describe('Permissions par compte', () => {
     const { H } = await loginAs(request, 'PermManager', 'pw-test-1');
 
     expect((await request.get(`${BASE}/auth/users`, { headers: H })).status()).toBe(200);
-    expect((await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermEvilAdmin', password: 'x', role: 'admin' } })).status()).toBe(403);
-    expect((await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermEvil', password: 'x', role: 'user', permissions: ['tresorerie'] } })).status()).toBe(403);
+    expect((await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermEvilAdmin', password: 'motdepasse-1', role: 'admin' } })).status()).toBe(403);
+    expect((await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermEvil', password: 'motdepasse-1', role: 'user', permissions: ['tresorerie'] } })).status()).toBe(403);
 
-    const ok = await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermChild', password: 'x', role: 'user', permissions: ['planning'] } });
+    const ok = await request.post(`${BASE}/auth/users`, { headers: H, data: { name: 'PermChild', password: 'motdepasse-1', role: 'user', permissions: ['planning'] } });
     expect(ok.status()).toBe(201);
     const child = await ok.json();
 
@@ -126,7 +126,7 @@ test.describe('Permissions par compte', () => {
     const u = await createUser(request, 'PermValid', ['planning', 'inconnu' as any]);
     expect(u.permissions).toEqual(['planning']);
     expect((await request.patch(`${BASE}/auth/users/${u.id}`, { data: { permissions: 'planning' } })).status()).toBe(400);
-    expect((await request.post(`${BASE}/auth/users`, { data: { name: 'PermBad', password: 'x', role: 'user', permissions: 'tout' } })).status()).toBe(400);
+    expect((await request.post(`${BASE}/auth/users`, { data: { name: 'PermBad', password: 'motdepasse-1', role: 'user', permissions: 'tout' } })).status()).toBe(400);
     expect((await request.post(`${BASE}/auth/users`, { data: { name: 'PermNoPwd' } })).status()).toBe(400);
     expect((await request.patch(`${BASE}/auth/users/999999`, { data: { active: 1 } })).status()).toBe(404);
     expect((await request.delete(`${BASE}/auth/users/999999`)).status()).toBe(404);

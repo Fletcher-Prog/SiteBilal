@@ -16,5 +16,5 @@ RUN mkdir -p /app/data
 ENV PORT=3001
 ENV DB_PATH=/app/data/vitritrack.db
 EXPOSE 3001
-HEALTHCHECK --interval=30s --timeout=5s CMD curl -f http://localhost:3001/api/vitrines || exit 1
+HEALTHCHECK --interval=30s --timeout=5s CMD curl -f http://localhost:3001/api/health || exit 1
 CMD ["npx", "tsx", "src/server/index.ts"]

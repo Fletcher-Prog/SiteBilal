@@ -74,8 +74,8 @@ test.describe('Vente de vitrine → statut « vendue »', () => {
     const users = await (await request.get(`${BASE}/auth/users`)).json();
     const old = users.find((u: any) => u.name === 'VenteSansDroit');
     if (old) await request.delete(`${BASE}/auth/users/${old.id}`);
-    const u = await (await request.post(`${BASE}/auth/users`, { data: { name: 'VenteSansDroit', password: 'pw-v-1', role: 'user', permissions: ['vitrines'] } })).json();
-    const { token } = await (await request.post(`${BASE}/auth/login`, { data: { name: 'VenteSansDroit', password: 'pw-v-1' }, headers: { Authorization: '' } })).json();
+    const u = await (await request.post(`${BASE}/auth/users`, { data: { name: 'VenteSansDroit', password: 'motdepasse-1', role: 'user', permissions: ['vitrines'] } })).json();
+    const { token } = await (await request.post(`${BASE}/auth/login`, { data: { name: 'VenteSansDroit', password: 'motdepasse-1' }, headers: { Authorization: '' } })).json();
     const H = { Authorization: `Bearer ${token}` };
 
     expect((await request.post(`${BASE}/ventes`, { headers: H, data: { vitrine_id: null, prix_vente: 1 } })).status()).toBe(403);

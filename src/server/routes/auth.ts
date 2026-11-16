@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { SECRET, cleanPermissions, permissionsOf, publicUser } from '../auth.js';
+import { MIN_PASSWORD, hashPassword, isHashed, verifyPassword } from '../password.js';
 
 export default function(db: any) {
   const router = Router();
@@ -16,11 +17,17 @@ export default function(db: any) {
     return null;
   };
 
+  const tooShort = (p: unknown) => typeof p !== 'string' || p.length < MIN_PASSWORD;
+  const SHORT = `Le mot de passe doit faire au moins ${MIN_PASSWORD} caractères`;
+
+  // Identifiant = nom du compte ou email (insensible à la casse).
   router.post('/login', (req, res) => {
-    const { name, password } = req.body || {};
-    if (!name || !password) return res.status(400).json({ error: 'name et password requis' });
-    const user = db.prepare('SELECT * FROM users WHERE name = ?').get(name);
-    if (!user || user.password !== password) return res.status(401).json({ error: 'Identifiants invalides' });
+    const { password } = req.body || {};
+    const ident = String(req.body?.identifiant ?? req.body?.name ?? req.body?.email ?? '').trim();
+    if (!ident || !password) return res.status(400).json({ error: 'Identifiant et mot de passe requis' });
+    const user = db.prepare("SELECT * FROM users WHERE LOWER(name) = LOWER(?) OR (email != '' AND LOWER(email) = LOWER(?)) ORDER BY id LIMIT 1").get(ident, ident);
+    if (!user || !verifyPassword(password, user.password)) return res.status(401).json({ error: 'Identifiants invalides' });
+    if (!isHashed(user.password)) db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), user.id);
     if (user.active === 0) return res.status(403).json({ error: 'Compte désactivé' });
     const token = jwt.sign({ id: user.id, name: user.name, role: user.role }, SECRET, { expiresIn: '7d' });
     res.json({ token, user: publicUser(user) });
@@ -37,11 +44,14 @@ export default function(db: any) {
     const role = req.body.role === 'user' ? 'user' : 'admin';
     const perms = role === 'user' ? cleanPermissions(req.body.permissions ?? []) : [];
     if (perms === null) return res.status(400).json({ error: 'permissions doit être une liste' });
+    if (tooShort(password)) return res.status(400).json({ error: SHORT });
     const denied = escalation(actor, role, perms);
     if (denied) return res.status(403).json({ error: denied });
-    if (db.prepare('SELECT 1 FROM users WHERE name = ?').get(name)) return res.status(409).json({ error: 'Ce nom existe déjà' });
+    const mail = String(email || '').trim();
+    if (db.prepare("SELECT 1 FROM users WHERE LOWER(name) = LOWER(?) OR (? != '' AND LOWER(email) = LOWER(?))").get(String(name).trim(), mail, mail))
+      return res.status(409).json({ error: 'Ce nom ou cet email est déjà utilisé' });
     const r = db.prepare('INSERT INTO users (name, email, password, role, permissions, active) VALUES (?, ?, ?, ?, ?, 1)')
-      .run(String(name).trim(), email || '', password, role, JSON.stringify(perms));
+      .run(String(name).trim(), mail, hashPassword(password), role, JSON.stringify(perms));
     res.status(201).json(publicUser(getUser(r.lastInsertRowid)));
   });
 
@@ -58,6 +68,11 @@ export default function(db: any) {
     }
     const denied = escalation(actor, role, perms, target);
     if (denied) return res.status(403).json({ error: denied });
+    if (b.password !== undefined) {
+      if (actor.role !== 'admin') return res.status(403).json({ error: 'Seul un administrateur peut changer un mot de passe' });
+      if (tooShort(b.password)) return res.status(400).json({ error: SHORT });
+      db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(b.password), target.id);
+    }
     const isSelf = target.id === actor.id;
     const active = b.active === undefined ? target.active : (b.active ? 1 : 0);
     if (isSelf && (active === 0 || role !== target.role)) return res.status(400).json({ error: 'Vous ne pouvez pas désactiver ou rétrograder votre propre compte' });

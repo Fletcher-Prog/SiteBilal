@@ -33,13 +33,13 @@ test.describe('Auth API', () => {
   });
 
   test('POST /auth/users — create + DELETE cleanup', async ({ request }) => {
-    const res = await request.post(`${BASE}/auth/users`, { data: { name: 'TestUser', password: 'test123', email: 'test@test.com' } });
+    const res = await request.post(`${BASE}/auth/users`, { data: { name: 'TestUser', password: 'motdepasse-1', email: 'test@test.com' } });
     expect(res.status()).toBe(201);
     const user = await res.json();
     expect(user.name).toBe('TestUser');
 
     // duplicate → 409
-    const dup = await request.post(`${BASE}/auth/users`, { data: { name: 'TestUser', password: 'x' } });
+    const dup = await request.post(`${BASE}/auth/users`, { data: { name: 'TestUser', password: 'motdepasse-1' } });
     expect(dup.status()).toBe(409);
 
     // cleanup
@@ -47,7 +47,7 @@ test.describe('Auth API', () => {
   });
 
   test('PATCH /auth/users/:id — toggle active', async ({ request }) => {
-    const u = await (await request.post(`${BASE}/auth/users`, { data: { name: 'ToggleUser', password: 'x1', role: 'user', permissions: ['planning'] } })).json();
+    const u = await (await request.post(`${BASE}/auth/users`, { data: { name: 'ToggleUser', password: 'motdepasse-1', role: 'user', permissions: ['planning'] } })).json();
     const res = await request.patch(`${BASE}/auth/users/${u.id}`, { data: { active: 0 } });
     expect(res.ok()).toBeTruthy();
     expect((await res.json()).active).toBe(0);

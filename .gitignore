@@ -13,3 +13,4 @@ deploy/docker/.env
 .cronforge/
 test-results/
 playwright-report/
+client-data/

@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from './db.js';
 
-export const SECRET = process.env.JWT_SECRET || 'vitritrack-secret';
+export const SECRET = JWT_SECRET;
 
 export const PERMISSIONS = ['dashboard', 'vitrines', 'planning', 'contrats', 'tresorerie', 'ventes', 'lieux', 'actions', 'parametres', 'comptes'] as const;
 

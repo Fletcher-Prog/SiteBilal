@@ -1,5 +1,7 @@
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { hashPassword, isHashed, generatePassword } from './password.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +11,12 @@ const DB_FILE = process.env.DB_PATH || resolve(here, '../../data.db');
 export const db: Database.Database = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = OFF');
+
+// Clé de signature des sessions : JWT_SECRET si fourni, sinon une clé aléatoire propre à cette base.
+db.exec('CREATE TABLE IF NOT EXISTS app_secrets (key TEXT PRIMARY KEY, value TEXT)');
+db.prepare('INSERT OR IGNORE INTO app_secrets (key, value) VALUES (?, ?)').run('jwt_secret', randomBytes(48).toString('hex'));
+export const JWT_SECRET: string = process.env.JWT_SECRET
+  || (db.prepare("SELECT value FROM app_secrets WHERE key = 'jwt_secret'").get() as { value: string }).value;
 
 // ---------- Types ----------
 export interface User { id: number; name: string; email: string; password: string; role: string; active: number; permissions?: string | null }
@@ -332,7 +340,18 @@ export const deleteSetting = (key: string) => db.prepare('DELETE FROM settings W
 // ---------- Seed ----------
 const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
 
+// Données de démo uniquement avec SEED_DEMO=1. Sinon : base vide + un compte admin (ADMIN_NAME / ADMIN_EMAIL / ADMIN_PASSWORD).
 function seed() {
+  if (process.env.SEED_DEMO !== '1') {
+    if (count('users') === 0) {
+      const name = process.env.ADMIN_NAME || 'Admin';
+      const password = process.env.ADMIN_PASSWORD || generatePassword();
+      db.prepare("INSERT INTO users (name, email, password, role, active, permissions) VALUES (?, ?, ?, 'admin', 1, '[]')")
+        .run(name, process.env.ADMIN_EMAIL || '', hashPassword(password));
+      console.warn(`Compte administrateur créé — identifiant : ${name}${process.env.ADMIN_PASSWORD ? '' : ` · mot de passe : ${password}`}`);
+    }
+    return;
+  }
   const data = JSON.parse(readFileSync(resolve(here, 'seed-data.json'), 'utf8')) as Record<string, Row[]>;
   const insertAll = (table: string, rows: Row[]) => {
     if (!rows.length || count(table) > 0) return;
@@ -342,8 +361,8 @@ function seed() {
   };
   db.transaction(() => {
     if (count('users') === 0) {
-      T.users.create({ name: 'Bilel', email: 'bilel@vitritrack.fr', password: 'admin123', role: 'admin' });
-      T.users.create({ name: 'Oussama', email: 'oussama@vitritrack.fr', password: 'admin123', role: 'admin' });
+      T.users.create({ name: 'Bilel', email: 'bilel@vitritrack.fr', password: hashPassword('admin123'), role: 'admin' });
+      T.users.create({ name: 'Oussama', email: 'oussama@vitritrack.fr', password: hashPassword('admin123'), role: 'admin' });
     }
     for (const t of ['lieux', 'vitrines', 'bookings', 'flux', 'ventes', 'actions', 'contrats', 'frigoristes', 'interventions', 'prospection', 'settings']) {
       insertAll(t, data[t] || []);
@@ -351,6 +370,11 @@ function seed() {
   })();
 }
 seed();
+
+// Anciens mots de passe stockés en clair → hachés
+for (const u of db.prepare('SELECT id, password FROM users').all() as { id: number; password: string }[]) {
+  if (u.password && !isHashed(u.password)) db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(u.password), u.id);
+}
 
 // ---------- Auto-generate factures for active contrats ----------
 function generateFactures() {
