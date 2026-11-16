@@ -1,7 +1,7 @@
 import { Page } from '@playwright/test';
 import jwt from 'jsonwebtoken';
 
-const BASE = 'http://localhost:3001';
+const BASE = `http://localhost:${process.env.PORT || 3001}`;
 
 export async function login(page: Page, name = 'Bilel', password = 'admin123') {
   // Get token via API

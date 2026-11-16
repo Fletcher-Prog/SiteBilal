@@ -87,6 +87,8 @@ export default function Parametres() {
   const isAdmin = me?.role === 'admin';
   // Un non-admin ne peut pas donner un droit qu'il n'a pas lui-même, ni créer d'admin.
   const grantable = (p: string) => (p === '__admin' ? isAdmin : isAdmin || can(p));
+  // Accès proposé par défaut à un nouveau compte, limité à ce que l'on a le droit de donner.
+  const emptyUser = () => ({ name: '', email: '', password: '', role: 'user', permissions: ['planning'].filter(grantable) });
 
   useEffect(() => {
     const jobs: Promise<any>[] = [];
@@ -115,7 +117,7 @@ export default function Parametres() {
     try {
       const created = await api.post('/auth/users', { name: newUser.name.trim(), email: newUser.email.trim(), password: newUser.password, role: newUser.role, permissions: newUser.permissions });
       setUsers((l) => [...l, created]);
-      setNewUser({ name: '', email: '', password: '', role: 'user', permissions: ['planning'] }); setShowAddUser(false);
+      setNewUser(emptyUser()); setShowAddUser(false);
     } catch (err: any) { setError(err.message); }
   };
   const replaceUser = (u: any) => setUsers((l) => l.map((x) => (x.id === u.id ? u : x)));
@@ -213,7 +215,7 @@ export default function Parametres() {
                 </li>
               ))}
             </ul>
-            <button type="button" className={btnGhost} onClick={() => setShowAddUser((v) => !v)}>Ajouter un compte</button>
+            <button type="button" className={btnGhost} onClick={() => { setNewUser(emptyUser()); setShowAddUser((v) => !v); }}>Ajouter un compte</button>
             {showAddUser && (
               <form onSubmit={addUser} className="mt-3">
                 <Field label="Nom"><input name="name" required value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} className={inputCls} /></Field>

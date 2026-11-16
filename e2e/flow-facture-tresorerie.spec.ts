@@ -3,7 +3,7 @@ import { AUTH } from './helpers';
 
 test.use({ extraHTTPHeaders: AUTH });
 
-const BASE = 'http://localhost:3001/api';
+const BASE = `http://localhost:${process.env.PORT || 3001}/api`;
 
 test.describe('Flow: Contrat → Factures → Paiement → Trésorerie', () => {
   let contratId: number;

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE = 'http://localhost:3001/api';
+const BASE = `http://localhost:${process.env.PORT || 3001}/api`;
 
 // --- Devis Location ---
 test.describe('Devis-location API', () => {

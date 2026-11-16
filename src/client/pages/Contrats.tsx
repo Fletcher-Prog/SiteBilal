@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import DevisView from './Devis.js';
 import api from '../lib/api.js';
 import { useList, PageHeader, Status, Modal, Field, FormActions, useSave, eur, num, inputCls, btnPrimary, btnGhost, btnDanger, card } from '../components/ui.js';
 import { btnSecondary } from './Vitrines.js';
@@ -324,6 +326,10 @@ export default function Contrats() {
   const [factures, setFactures] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>({});
   const { save, saving, error: saveErr } = useSave('/contrats', () => { setEdit(null); setDetail(null); reload(); });
+  const [params, setParams] = useSearchParams();
+  const onglet = params.get('onglet') === 'devis' ? 'devis' : 'contrats';
+  const setOnglet = (o: string) => setParams(o === 'devis' ? { onglet: 'devis' } : {}, { replace: true });
+  const tabCls = (o: string) => `px-4 py-2 text-sm font-semibold border-b-2 -mb-px ${onglet === o ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
 
   useEffect(() => {
     api.get('/settings').then((r: any) => {
@@ -376,7 +382,12 @@ export default function Contrats() {
 
   return (
     <div>
-      <PageHeader title="Contrats" action={<button className={btnPrimary} onClick={() => setEdit({})}>+ Nouveau contrat</button>} />
+      <PageHeader title="Contrats & Factures" action={onglet === 'contrats' ? <button className={btnPrimary} onClick={() => setEdit({})}>+ Nouveau contrat</button> : undefined} />
+      <div role="tablist" className="mb-4 flex gap-1 border-b border-slate-200">
+        <button role="tab" aria-selected={onglet === 'contrats'} className={tabCls('contrats')} onClick={() => setOnglet('contrats')}>Contrats</button>
+        <button role="tab" aria-selected={onglet === 'devis'} className={tabCls('devis')} onClick={() => setOnglet('devis')}>Devis</button>
+      </div>
+      {onglet === 'devis' ? <DevisView onVoirContrats={() => { setOnglet('contrats'); reload(); }} /> : <>
       <Status loading={loading} error={error} />
       {!loading && data.length === 0 && !error && <p className="text-slate-500">Aucun contrat.</p>}
       {data.length > 0 && (
@@ -493,6 +504,7 @@ export default function Contrats() {
           </div>
         </Modal>
       )}
+      </>}
     </div>
   );
 }

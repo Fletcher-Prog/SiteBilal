@@ -103,11 +103,21 @@ const migrations = [
   'ALTER TABLE users ADD COLUMN permissions TEXT',
   'ALTER TABLE bookings ADD COLUMN created_at TEXT',
   'ALTER TABLE ventes ADD COLUMN date_achat TEXT',
+  'ALTER TABLE flux ADD COLUMN facture_id INTEGER',
+  'ALTER TABLE flux ADD COLUMN date TEXT',
+  "ALTER TABLE devis_location ADD COLUMN statut TEXT DEFAULT 'brouillon'",
+  'ALTER TABLE devis_location ADD COLUMN contrat_id INTEGER',
+  'ALTER TABLE devis_location ADD COLUMN montant_fixe REAL',
+  'ALTER TABLE devis_location ADD COLUMN qui TEXT',
+  'ALTER TABLE devis_location ADD COLUMN date_acceptation TEXT',
 ];
 for (const sql of migrations) {
   try { db.exec(sql); } catch (e) { /* column already exists */ }
 }
 try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_numero ON factures(numero) WHERE numero IS NOT NULL'); } catch (e) { /* already exists */ }
+// Une facture par contrat et par mois : les générateurs reposent sur INSERT OR IGNORE.
+try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_contrat_periode ON factures(contrat_id, periode) WHERE contrat_id IS NOT NULL'); }
+catch (e: any) { console.warn('Index factures(contrat_id, periode) non créé — doublons existants à corriger :', e.message); }
 // Factures auto-générées à 0 € pour des contrats à montant fixe (avant correction du générateur)
 db.exec(`UPDATE factures SET montant = (SELECT montant_fixe FROM contrats c WHERE c.id = factures.contrat_id)
   WHERE COALESCE(statut, '') != 'payee' AND COALESCE(montant, 0) = 0

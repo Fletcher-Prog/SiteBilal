@@ -8,7 +8,7 @@ const LIST_SQL = `SELECT t.*, v.serial AS vitrine_serial, v.model AS vitrine_mod
   LEFT JOIN vitrines v ON v.id = t.vitrine_id
   LEFT JOIN clients c ON c.nom = t.client`;
 
-function generateFacturesForContrat(db: any, contratId: number) {
+export function generateFacturesForContrat(db: any, contratId: number) {
   const c = db.prepare('SELECT * FROM contrats WHERE id = ?').get(contratId);
   if (!c || !c.date_debut) return;
   const todayStr = new Date().toISOString().slice(0, 10);

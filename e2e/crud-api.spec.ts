@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE = 'http://localhost:3001/api';
+const BASE = `http://localhost:${process.env.PORT || 3001}/api`;
 
 // Generic CRUD test factory for all simple CRUD resources
 function crudSuite(resource: string, createData: Record<string, any>, updateData: Record<string, any>) {

@@ -77,9 +77,18 @@ export default function(db: any) {
     res.json(db.prepare('SELECT * FROM vitrines WHERE id = ?').get(req.params.id));
   });
 
+  // Les réservations et contrats sont l'historique financier : on refuse plutôt que de les rendre orphelins.
   router.delete('/:id', (req, res) => {
-    const r = db.prepare('DELETE FROM vitrines WHERE id = ?').run(req.params.id);
-    if (!r.changes) return res.status(404).json({ error: 'Vitrine introuvable' });
+    const v = db.prepare('SELECT id, serial FROM vitrines WHERE id = ?').get(req.params.id);
+    if (!v) return res.status(404).json({ error: 'Vitrine introuvable' });
+    const nb = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE vitrine_id = ?`).get(v.id) as any).n;
+    const bookings = nb('bookings'), contrats = nb('contrats');
+    if (bookings || contrats) return res.status(409).json({ error: `Suppression impossible : ${bookings} réservation(s) et ${contrats} contrat(s) liés à cette vitrine` });
+    db.transaction(() => {
+      db.prepare('DELETE FROM interventions WHERE vitrine_id = ?').run(v.id);
+      db.prepare("UPDATE ventes SET vitrine_id = NULL, commentaire = TRIM(? || ' — ' || COALESCE(commentaire, ''), ' —') WHERE vitrine_id = ?").run(v.serial || `Vitrine #${v.id}`, v.id);
+      db.prepare('DELETE FROM vitrines WHERE id = ?').run(v.id);
+    })();
     res.json({ ok: true });
   });
 

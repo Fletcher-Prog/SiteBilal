@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
-const BASE = 'http://localhost:3001/api';
+const BASE = `http://localhost:${process.env.PORT || 3001}/api`;
 const NONE = { Authorization: '' };
 const login = (request: APIRequestContext, identifiant: string, password: string) =>
   request.post(`${BASE}/auth/login`, { headers: NONE, data: { identifiant, password } });

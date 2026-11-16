@@ -58,6 +58,8 @@ export default function (db: any) {
     try {
       const facture = db.prepare('SELECT * FROM factures WHERE id = ?').get(req.params.id) as any;
       if (!facture) return res.status(404).json({ error: 'Introuvable' });
+      // Déjà payée : pas de second encaissement en trésorerie
+      if (facture.statut === 'payee') return res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(req.params.id));
       const datePaiement = new Date().toISOString().slice(0, 10);
       db.prepare('UPDATE factures SET statut = ?, date_paiement = ? WHERE id = ?').run('payee', datePaiement, req.params.id);
 
@@ -70,8 +72,8 @@ export default function (db: any) {
       if (!qui) qui = 'Commun';
       const mois = facture.periode || new Date().toISOString().slice(0, 7);
       const label = `Facture ${facture.numero || '#' + facture.id} payée — ${facture.client || ''}`.trim();
-      db.prepare('INSERT INTO flux (type_flux, montant, qui, client, mois, commentaire) VALUES (?, ?, ?, ?, ?, ?)').run(
-        'location', facture.montant || 0, qui, facture.client || '', mois, label
+      db.prepare('INSERT INTO flux (type_flux, montant, qui, client, mois, commentaire, facture_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+        'location', facture.montant || 0, qui, facture.client || '', mois, label, facture.id
       );
 
       res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(req.params.id));
@@ -80,8 +82,14 @@ export default function (db: any) {
 
   router.put('/:id/impayee', (req, res) => {
     try {
-      if (!db.prepare('SELECT 1 FROM factures WHERE id = ?').get(req.params.id)) return res.status(404).json({ error: 'Introuvable' });
-      db.prepare('UPDATE factures SET statut = ?, date_paiement = NULL WHERE id = ?').run('emise', req.params.id);
+      const facture = db.prepare('SELECT * FROM factures WHERE id = ?').get(req.params.id) as any;
+      if (!facture) return res.status(404).json({ error: 'Introuvable' });
+      // Annule l'encaissement en trésorerie créé au paiement (lien facture_id, ou libellé pour les anciens paiements)
+      const label = `Facture ${facture.numero || '#' + facture.id} payée — ${facture.client || ''}`.trim();
+      db.transaction(() => {
+        db.prepare('DELETE FROM flux WHERE facture_id = ? OR (facture_id IS NULL AND commentaire = ?)').run(facture.id, label);
+        db.prepare('UPDATE factures SET statut = ?, date_paiement = NULL WHERE id = ?').run('emise', req.params.id);
+      })();
       res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(req.params.id));
     } catch (e: any) { res.status(400).json({ error: e.message }); }
   });
