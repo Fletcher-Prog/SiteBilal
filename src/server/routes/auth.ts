@@ -29,7 +29,7 @@ export default function(db: any) {
     if (!user || !verifyPassword(password, user.password)) return res.status(401).json({ error: 'Identifiants invalides' });
     if (!isHashed(user.password)) db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(password), user.id);
     if (user.active === 0) return res.status(403).json({ error: 'Compte désactivé' });
-    const token = jwt.sign({ id: user.id, name: user.name, role: user.role }, SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ id: user.id, name: user.name, role: user.role, sk: user.session_key }, SECRET, { expiresIn: '7d' });
     res.json({ token, user: publicUser(user) });
   });
 
@@ -50,7 +50,7 @@ export default function(db: any) {
     const mail = String(email || '').trim();
     if (db.prepare("SELECT 1 FROM users WHERE LOWER(name) = LOWER(?) OR (? != '' AND LOWER(email) = LOWER(?))").get(String(name).trim(), mail, mail))
       return res.status(409).json({ error: 'Ce nom ou cet email est déjà utilisé' });
-    const r = db.prepare('INSERT INTO users (name, email, password, role, permissions, active) VALUES (?, ?, ?, ?, ?, 1)')
+    const r = db.prepare('INSERT INTO users (name, email, password, role, permissions, active, session_key) VALUES (?, ?, ?, ?, ?, 1, lower(hex(randomblob(16))))')
       .run(String(name).trim(), mail, hashPassword(password), role, JSON.stringify(perms));
     res.status(201).json(publicUser(getUser(r.lastInsertRowid)));
   });
@@ -87,7 +87,7 @@ export default function(db: any) {
     const actor = (req as any).user;
     const target = getUser(req.params.id);
     if (!target) return res.status(404).json({ error: 'Compte introuvable' });
-    if (target.id === actor.id) return res.status(400).json({ error: 'Vous ne pouvez pas supprimer votre propre compte' });
+    // On peut supprimer son propre compte (même admin) tant qu'il reste un autre administrateur actif.
     const denied = escalation(actor, target.role, null, target);
     if (denied) return res.status(403).json({ error: denied });
     if (target.role === 'admin' && target.active !== 0 && activeAdmins() <= 1) return res.status(400).json({ error: 'Il doit rester au moins un administrateur actif' });

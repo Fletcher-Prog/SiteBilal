@@ -110,6 +110,7 @@ const migrations = [
   'ALTER TABLE devis_location ADD COLUMN montant_fixe REAL',
   'ALTER TABLE devis_location ADD COLUMN qui TEXT',
   'ALTER TABLE devis_location ADD COLUMN date_acceptation TEXT',
+  'ALTER TABLE users ADD COLUMN session_key TEXT',
 ];
 for (const sql of migrations) {
   try { db.exec(sql); } catch (e) { /* column already exists */ }
@@ -380,6 +381,10 @@ function seed() {
   })();
 }
 seed();
+
+// Clé de session propre à chaque compte : SQLite réutilise l'id d'un compte supprimé,
+// la clé garantit qu'une ancienne session ne s'applique jamais à un compte recréé.
+db.exec("UPDATE users SET session_key = lower(hex(randomblob(16))) WHERE session_key IS NULL OR session_key = ''");
 
 // Anciens mots de passe stockés en clair → hachés
 for (const u of db.prepare('SELECT id, password FROM users').all() as { id: number; password: string }[]) {

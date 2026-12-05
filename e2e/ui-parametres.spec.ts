@@ -142,7 +142,7 @@ test.describe('Paramètres — sections enregistrées (interface)', () => {
 });
 
 test.describe('Paramètres — comptes (interface)', () => {
-  test('admin désactive, réactive puis supprime un compte ; sa propre ligne n\'a ni Désactiver ni 🗑', async ({ page }) => {
+  test('admin désactive, réactive puis supprime un compte ; sa propre ligne n\'a pas Désactiver mais a 🗑', async ({ page }) => {
     const NAME = 'UI Param Vendeur';
     await deleteUsersNamed(page, [NAME]);
     const created = await createUser(page, NAME, 'Vendeur-Lyon-2026', ['planning'], 'vendeur.ui-param@froid-exemple.fr');
@@ -154,7 +154,7 @@ test.describe('Paramètres — comptes (interface)', () => {
       const me = page.getByTestId('compte-Bilel');
       await expect(me).toContainText('(vous)');
       await expect(me.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
-      await expect(me.getByRole('button', { name: 'Supprimer Bilel' })).toHaveCount(0);
+      await expect(me.getByRole('button', { name: 'Supprimer Bilel' })).toHaveCount(1);
       await expect(me.getByRole('button', { name: 'Accès' })).toHaveCount(0);
 
       const row = page.getByTestId(`compte-${NAME}`);
@@ -188,6 +188,36 @@ test.describe('Paramètres — comptes (interface)', () => {
       expect((await getUsers(page)).some((u) => u.id === created.id)).toBe(false);
       await page.reload();
       await expect(page.getByTestId(`compte-${NAME}`)).toHaveCount(0);
+    } finally {
+      await deleteUsersNamed(page, [NAME]);
+    }
+  });
+
+  test('un admin supprime son propre compte depuis Paramètres : confirmation, déconnexion, plus de connexion possible', async ({ page }) => {
+    const NAME = 'UI Admin Sortant';
+    const PWD = 'Admin-Sortant-2026';
+    await deleteUsersNamed(page, [NAME]);
+    const res = await page.request.post(`${API}/auth/users`, { headers: AUTH, data: { name: NAME, email: 'admin.sortant@froid-exemple.fr', password: PWD, role: 'admin', permissions: [] } });
+    expect(res.status()).toBe(201);
+    try {
+      await login(page, NAME, PWD);
+      await page.goto(`${BASE}/parametres`);
+      const row = page.getByTestId(`compte-${NAME}`);
+      await expect(row).toContainText('(vous)');
+
+      // Annuler : rien ne change
+      page.once('dialog', (d) => d.dismiss());
+      await row.getByRole('button', { name: `Supprimer ${NAME}` }).click();
+      await expect(row).toBeVisible();
+
+      let msg = '';
+      page.once('dialog', (d) => { msg = d.message(); d.accept(); });
+      await row.getByRole('button', { name: `Supprimer ${NAME}` }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      expect(msg).toBe(`Supprimer votre propre compte "${NAME}" ? Vous serez déconnecté.`);
+      expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
+      expect((await getUsers(page)).some((u) => u.name === NAME)).toBe(false);
+      expect((await page.request.post(`${API}/auth/login`, { data: { name: NAME, password: PWD } })).status()).toBe(401);
     } finally {
       await deleteUsersNamed(page, [NAME]);
     }

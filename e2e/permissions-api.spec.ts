@@ -114,12 +114,33 @@ test.describe('Permissions par compte', () => {
     await request.delete(`${BASE}/auth/users/${mgr.id}`);
   });
 
-  test('garde-fous admin : pas d\'auto-suppression ni d\'auto-désactivation', async ({ request }) => {
+  test('garde-fous admin : pas d\'auto-désactivation ni d\'auto-rétrogradation', async ({ request }) => {
     const me = await (await request.get(`${BASE}/auth/me`)).json();
     expect(me.role).toBe('admin');
-    expect((await request.delete(`${BASE}/auth/users/${me.id}`)).status()).toBe(400);
     expect((await request.patch(`${BASE}/auth/users/${me.id}`, { data: { active: 0 } })).status()).toBe(400);
     expect((await request.patch(`${BASE}/auth/users/${me.id}`, { data: { role: 'user' } })).status()).toBe(400);
+  });
+
+  test('un admin peut supprimer son propre compte (il reste d\'autres admins) ; sa session est ensuite refusée', async ({ request }) => {
+    const admin = await createUser(request, 'AutoSuppr Admin', [], 'admin');
+    const { user, H } = await loginAs(request, 'AutoSuppr Admin', 'pw-test-1');
+    expect(user.role).toBe('admin');
+    expect((await request.delete(`${BASE}/auth/users/${admin.id}`, { headers: H })).status()).toBe(200);
+    expect((await request.get(`${BASE}/auth/me`, { headers: H })).status()).toBe(401);
+    const names = (await (await request.get(`${BASE}/auth/users`)).json()).map((u: any) => u.name);
+    expect(names).not.toContain('AutoSuppr Admin');
+    expect((await request.post(`${BASE}/auth/login`, { data: { name: 'AutoSuppr Admin', password: 'pw-test-1' }, headers: NONE })).status()).toBe(401);
+  });
+
+  test('compte supprimé puis recréé sous le même nom : l\'ancienne session ne donne pas accès au nouveau compte', async ({ request }) => {
+    await createUser(request, 'Recree Planning', ['planning']);
+    const old = await loginAs(request, 'Recree Planning', 'pw-test-1');
+    expect((await request.get(`${BASE}/auth/me`, { headers: old.H })).status()).toBe(200);
+    const fresh = await createUser(request, 'Recree Planning', ['planning']); // supprime l'ancien puis recrée (SQLite peut réutiliser le même id)
+    expect((await request.get(`${BASE}/auth/me`, { headers: old.H })).status()).toBe(401);
+    const now = await loginAs(request, 'Recree Planning', 'pw-test-1');
+    expect((await request.get(`${BASE}/auth/me`, { headers: now.H })).status()).toBe(200);
+    await request.delete(`${BASE}/auth/users/${fresh.id}`);
   });
 
   test('validation : permissions invalides → 400, compte inconnu → 404', async ({ request }) => {

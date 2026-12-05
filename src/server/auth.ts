@@ -50,8 +50,10 @@ export function authGuard(db: any) {
     if (!token) return res.status(401).json({ error: 'Authentification requise' });
     let payload: any;
     try { payload = jwt.verify(token, SECRET); } catch { return res.status(401).json({ error: 'Session expirée, reconnectez-vous' }); }
-    const user = db.prepare('SELECT id, name, email, role, active, permissions FROM users WHERE name = ?').get(payload?.name);
-    if (!user || user.active === 0) return res.status(401).json({ error: 'Compte introuvable ou désactivé' });
+    const row = db.prepare('SELECT id, name, email, role, active, permissions, session_key FROM users WHERE name = ?').get(payload?.name);
+    // Un jeton de connexion porte la clé de session du compte : un compte supprimé puis recréé sous le même nom ne réutilise pas l'ancienne session.
+    if (!row || row.active === 0 || (payload?.sk && payload.sk !== row.session_key)) return res.status(401).json({ error: 'Compte introuvable ou désactivé' });
+    const { session_key: _sk, ...user } = row;
     const perms = permissionsOf(user);
     (req as any).user = { ...user, perms };
 

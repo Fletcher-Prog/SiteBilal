@@ -71,7 +71,7 @@ function AccessEditor({ role, perms, onChange, allowed }: { role: string; perms:
 }
 
 export default function Parametres() {
-  const { user: me, can } = useAuth();
+  const { user: me, can, logout } = useAuth();
   const [values, setValues] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
   const [showAddUser, setShowAddUser] = useState(false);
@@ -140,9 +140,14 @@ export default function Parametres() {
   const accessSummary = (u: any) => u.role === 'admin' ? 'Accès complet'
     : (u.permissions || []).length ? PERMISSIONS.filter((p) => u.permissions.includes(p.key)).map((p) => p.label.split(' (')[0]).join(', ') : 'Aucun accès';
   const deleteUser = async (u: any) => {
-    if (!window.confirm(`Supprimer le compte "${u.name}" ?`)) return;
+    const self = u.id === me?.id;
+    if (!window.confirm(self ? `Supprimer votre propre compte "${u.name}" ? Vous serez déconnecté.` : `Supprimer le compte "${u.name}" ?`)) return;
     setError('');
-    try { await api.delete(`/auth/users/${u.id}`); setUsers((l) => l.filter((x) => x.id !== u.id)); }
+    try {
+      await api.delete(`/auth/users/${u.id}`);
+      if (self) return logout();
+      setUsers((l) => l.filter((x) => x.id !== u.id));
+    }
     catch (err: any) { setError(err.message); }
   };
   const okMsg = (id: string) => ok === id && <div className="mb-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700" role="status">Paramètres enregistrés.</div>;
@@ -189,8 +194,8 @@ export default function Parametres() {
                       {u.id !== me?.id && <>
                         <button type="button" className={btnGhost} onClick={() => setEditAccess(editAccess?.id === u.id ? null : { id: u.id, role: u.role, permissions: u.permissions || [] })}>Accès</button>
                         <button type="button" className={btnGhost} onClick={() => toggleUser(u)}>{isActive(u) ? 'Désactiver' : 'Activer'}</button>
-                        <button type="button" className={btnGhost} aria-label={`Supprimer ${u.name}`} onClick={() => deleteUser(u)}>🗑</button>
                       </>}
+                      <button type="button" className={btnGhost} aria-label={`Supprimer ${u.name}`} onClick={() => deleteUser(u)}>🗑</button>
                     </div>
                   </div>
                   {pwdEdit && pwdEdit.id === u.id && (
