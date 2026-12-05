@@ -15,28 +15,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to VPS
+      # Secrets : DEPLOY_HOST (IP du serveur), DEPLOY_SSH_KEY (clé privée de déploiement),
+      # DEPLOY_KNOWN_HOSTS (empreinte du serveur, sortie de ssh-keyscan).
+      # Côté serveur la clé est restreinte à la commande deploy-vitritrack : elle ne peut rien faire d'autre.
+      - name: Deploy to server
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS: root@srv1251382.hstgr.cloud
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
           mkdir -p ~/.ssh
-          echo "$SSH_KEY" | base64 -d > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H srv1251382.hstgr.cloud >> ~/.ssh/known_hosts 2>/dev/null
-          git archive --format=tar.gz HEAD | ssh -4 -i ~/.ssh/deploy_key "$VPS" "deploy-vitritrack"
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "root@$HOST" deploy-vitritrack
 
+      # Les données (volume Docker) ne sont jamais touchées : seul le code est remplacé.
       - name: Health check
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
-          echo "Waiting for deploy..."
           for i in $(seq 1 30); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://vitritrack.anasdev.cloud/api/health 2>/dev/null || true)
-            if [ "$STATUS" = "200" ]; then
-              echo "✅ Site is live!"
-              exit 0
-            fi
-            echo "Attempt $i/30 — status: $STATUS"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$HOST/api/health" || true)
+            if [ "$STATUS" = "200" ]; then echo "✅ Site en ligne"; exit 0; fi
+            echo "Tentative $i/30 — statut : $STATUS"
             sleep 5
           done
-          echo "❌ Health check failed"
+          echo "❌ Health check échoué"
           exit 1

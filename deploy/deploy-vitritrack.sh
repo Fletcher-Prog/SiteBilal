@@ -24,9 +24,11 @@ if [ ! -f "$COMPOSE_DIR/.env" ]; then
   echo "JWT_SECRET=$(openssl rand -hex 32)" > "$COMPOSE_DIR/.env"
   echo "⚠️  Created default .env — update JWT_SECRET if needed"
 fi
+chmod 600 "$COMPOSE_DIR/.env"
 
 # 4. Build and restart
 cd "$COMPOSE_DIR"
 docker compose up -d --build --remove-orphans
+docker image prune -f >/dev/null
 
 echo "✅ VitriTrack deployed successfully"

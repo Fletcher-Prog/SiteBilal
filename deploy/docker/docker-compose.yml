@@ -5,7 +5,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
     ports:
-      - "127.0.0.1:4002:3001"
+      # APP_PORT dans .env : "80" pour exposer directement (serveur sans reverse proxy), sinon derrière nginx
+      - "${APP_PORT:-127.0.0.1:4002}:3001"
     environment:
       - PORT=3001
       - DB_PATH=/app/data/vitritrack.db
@@ -24,4 +25,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  # Volume nommé : les données survivent à chaque redéploiement (docker compose up --build)
   data:
