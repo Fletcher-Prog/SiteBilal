@@ -42,12 +42,25 @@ if ! grep -q '^DOMAIN=' "$COMPOSE_DIR/.env"; then
   echo "🔒 Domaine HTTPS détecté : $DOMAIN"
 fi
 
-# 4. Build and restart
+# 4. Sauvegarde de la base avant de toucher à quoi que ce soit (copie cohérente via SQLite, 15 dernières gardées)
 cd "$COMPOSE_DIR"
+BACKUP_DIR=/root/backups
+mkdir -p "$BACKUP_DIR"
+if docker compose ps --status running --services 2>/dev/null | grep -qx app; then
+  if docker compose exec -T app node -e "require('better-sqlite3')(process.env.DB_PATH).backup('/tmp/backup.db').then(()=>process.exit(0),e=>{console.error(e);process.exit(1)})" \
+     && docker compose cp app:/tmp/backup.db "$BACKUP_DIR/vitritrack-$TIMESTAMP.db"; then
+    echo "💾 Sauvegarde : $BACKUP_DIR/vitritrack-$TIMESTAMP.db"
+  else
+    echo "❌ Sauvegarde impossible : déploiement annulé (les données restent intactes)"; exit 1
+  fi
+  ls -1t "$BACKUP_DIR"/vitritrack-*.db | tail -n +16 | xargs -r rm -f
+fi
+
+# 5. Build and restart
 docker compose up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
-# 5. Le script de déploiement se met à jour lui-même depuis le dépôt (remplacement atomique)
+# 6. Le script de déploiement se met à jour lui-même depuis le dépôt (remplacement atomique)
 cp "$APP_DIR/deploy/deploy-vitritrack.sh" /usr/local/bin/.deploy-vitritrack.new
 chmod 755 /usr/local/bin/.deploy-vitritrack.new
 mv /usr/local/bin/.deploy-vitritrack.new /usr/local/bin/deploy-vitritrack
