@@ -1,0 +1,16 @@
+# Caddy obtient et renouvelle tout seul le certificat HTTPS (Let's Encrypt) pour {$DOMAIN}.
+# DOMAIN est écrit automatiquement dans .env par deploy-vitritrack.sh (nom DNS du serveur)
+# ou fixé à la main (ex. DOMAIN=vitritrack.mondomaine.fr) après avoir pointé le DNS sur le serveur.
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 10MB
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:3001
+}
+
+# Toute requête HTTP (y compris http://<IP>) est redirigée vers l'adresse HTTPS.
+http:// {
+	redir https://{$DOMAIN}{uri} permanent
+}

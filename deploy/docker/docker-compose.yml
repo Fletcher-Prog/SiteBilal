@@ -5,8 +5,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
     ports:
-      # APP_PORT dans .env : "80" pour exposer directement (serveur sans reverse proxy), sinon derrière nginx
-      - "${APP_PORT:-127.0.0.1:4002}:3001"
+      # Accès local seulement (diagnostic) : le public passe par Caddy en HTTPS
+      - "127.0.0.1:4002:3001"
     environment:
       - PORT=3001
       - DB_PATH=/app/data/vitritrack.db
@@ -24,6 +24,25 @@ services:
       retries: 3
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMAIN=${DOMAIN:?DOMAIN manquant dans .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   # Volume nommé : les données survivent à chaque redéploiement (docker compose up --build)
   data:
+  # Certificats HTTPS : conservés entre les déploiements (évite de redemander un certificat à chaque push)
+  caddy_data:
+  caddy_config:

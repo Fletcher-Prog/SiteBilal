@@ -26,9 +26,30 @@ if [ ! -f "$COMPOSE_DIR/.env" ]; then
 fi
 chmod 600 "$COMPOSE_DIR/.env"
 
+# 3b. HTTPS automatique : Caddy (conteneur) occupe 80/443, l'app n'est plus publiée directement
+sed -i '/^APP_PORT=/d' "$COMPOSE_DIR/.env"
+if ! grep -q '^DOMAIN=' "$COMPOSE_DIR/.env"; then
+  # IP publique du serveur, puis son nom DNS inverse (ex. srvXXXX.hstgr.cloud) s'il pointe bien vers cette IP
+  IP=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')
+  # Vérification via un résolveur public : /etc/hosts fait pointer le nom du serveur sur 127.0.1.1
+  NAME=$(dig +short -x "$IP" @1.1.1.1 2>/dev/null | head -1 | sed 's/\.$//' || true)
+  if [ -n "$NAME" ] && dig +short A "$NAME" @1.1.1.1 2>/dev/null | grep -qx "$IP"; then
+    DOMAIN="$NAME"
+  else
+    DOMAIN="${IP//./-}.sslip.io"
+  fi
+  echo "DOMAIN=$DOMAIN" >> "$COMPOSE_DIR/.env"
+  echo "🔒 Domaine HTTPS détecté : $DOMAIN"
+fi
+
 # 4. Build and restart
 cd "$COMPOSE_DIR"
 docker compose up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
-echo "✅ VitriTrack deployed successfully"
+# 5. Le script de déploiement se met à jour lui-même depuis le dépôt (remplacement atomique)
+cp "$APP_DIR/deploy/deploy-vitritrack.sh" /usr/local/bin/.deploy-vitritrack.new
+chmod 755 /usr/local/bin/.deploy-vitritrack.new
+mv /usr/local/bin/.deploy-vitritrack.new /usr/local/bin/deploy-vitritrack
+
+echo "✅ VitriTrack deployed successfully — https://$(grep '^DOMAIN=' "$COMPOSE_DIR/.env" | cut -d= -f2)"

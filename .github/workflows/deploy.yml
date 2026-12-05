@@ -35,8 +35,9 @@ jobs:
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
+          # http://IP redirige vers https://<domaine> : -L suit la redirection, le 200 final prouve que HTTPS marche
           for i in $(seq 1 30); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$HOST/api/health" || true)
+            STATUS=$(curl -sL -o /dev/null -w "%{http_code}" "http://$HOST/api/health" || true)
             if [ "$STATUS" = "200" ]; then echo "✅ Site en ligne"; exit 0; fi
             echo "Tentative $i/30 — statut : $STATUS"
             sleep 5
