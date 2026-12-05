@@ -113,7 +113,7 @@ test.describe('UI CRUD — pages secondaires', () => {
     await rowIn.getByRole('button', { name: 'Modifier' }).click();
     const dlg = page.getByRole('dialog', { name: 'Modifier le flux' });
     await expect(dlg.locator('input[name="montant"]')).toHaveValue('1234');
-    await expect(dlg.locator('input[name="qui"]')).toHaveValue('Bilel');
+    await expect(dlg.locator('select[name="qui"]')).toHaveValue('Bilel');
     // On ne touche qu'au montant et au commentaire : le flux doit rester en mars 2034
     await dlg.locator('input[name="montant"]').fill('1500');
     await dlg.locator('textarea[name="commentaire"]').fill('Location mars — 2 vitrines');

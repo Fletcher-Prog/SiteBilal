@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useList, PageHeader, Status, Kpi, Modal, Field, FormActions, useSave, eur, num, inputCls, btnPrimary, btnGhost, card } from '../components/ui.js';
+import { useList, PageHeader, Status, Kpi, Modal, Field, FormActions, useSave, eur, num, inputCls, btnPrimary, btnGhost, card, AssocieSelect } from '../components/ui.js';
 
 const isOut = (f: any) => String(f.type_flux || '').toLowerCase().startsWith('sortie');
 const monthOf = (f: any) => f.mois || (f.date ? String(f.date).slice(0, 7) : '');
@@ -88,7 +88,7 @@ export default function Tresorerie() {
             </div>
             <Field label="Date"><input name="date" type="date" defaultValue={edit.date ?? (edit.mois ? `${edit.mois}-01` : new Date().toISOString().slice(0, 10))} className={inputCls} /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Qui"><input name="qui" defaultValue={edit.qui ?? ''} className={inputCls} /></Field>
+              <Field label="Associé"><AssocieSelect isNew={!edit.id} value={edit.qui} empty={{ value: 'Commun', label: 'Commun' }} /></Field>
               <Field label="Client"><input name="client" defaultValue={edit.client ?? ''} className={inputCls} /></Field>
             </div>
             <Field label="Commentaire"><textarea name="commentaire" rows={2} defaultValue={edit.commentaire ?? ''} className={inputCls} /></Field>

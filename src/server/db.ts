@@ -111,6 +111,7 @@ const migrations = [
   'ALTER TABLE devis_location ADD COLUMN qui TEXT',
   'ALTER TABLE devis_location ADD COLUMN date_acceptation TEXT',
   'ALTER TABLE users ADD COLUMN session_key TEXT',
+  'ALTER TABLE users ADD COLUMN associe INTEGER DEFAULT 0',
 ];
 for (const sql of migrations) {
   try { db.exec(sql); } catch (e) { /* column already exists */ }
@@ -374,6 +375,7 @@ function seed() {
     if (count('users') === 0) {
       T.users.create({ name: 'Bilel', email: 'bilel@vitritrack.fr', password: hashPassword('admin123'), role: 'admin' });
       T.users.create({ name: 'Oussama', email: 'oussama@vitritrack.fr', password: hashPassword('admin123'), role: 'admin' });
+      db.prepare("UPDATE users SET associe = 1 WHERE name IN ('Bilel', 'Oussama')").run();
     }
     for (const t of ['lieux', 'vitrines', 'bookings', 'flux', 'ventes', 'actions', 'contrats', 'frigoristes', 'interventions', 'prospection', 'settings']) {
       insertAll(t, data[t] || []);

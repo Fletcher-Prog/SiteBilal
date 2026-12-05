@@ -34,7 +34,12 @@ export default function(db: any) {
   });
 
   router.get('/users', (_req, res) => {
-    res.json(db.prepare('SELECT id, name, email, role, active, permissions FROM users ORDER BY id').all().map(publicUser));
+    res.json(db.prepare('SELECT id, name, email, role, active, associe, permissions FROM users ORDER BY id').all().map(publicUser));
+  });
+
+  // Associés : comptes actifs cochés « Associé », proposés dans les listes Associé / Encaissé par (tout compte connecté).
+  router.get('/associes', (_req, res) => {
+    res.json(db.prepare('SELECT id, name FROM users WHERE associe = 1 AND active != 0 ORDER BY name COLLATE NOCASE').all());
   });
 
   router.post('/users', (req, res) => {
@@ -50,8 +55,8 @@ export default function(db: any) {
     const mail = String(email || '').trim();
     if (db.prepare("SELECT 1 FROM users WHERE LOWER(name) = LOWER(?) OR (? != '' AND LOWER(email) = LOWER(?))").get(String(name).trim(), mail, mail))
       return res.status(409).json({ error: 'Ce nom ou cet email est déjà utilisé' });
-    const r = db.prepare('INSERT INTO users (name, email, password, role, permissions, active, session_key) VALUES (?, ?, ?, ?, ?, 1, lower(hex(randomblob(16))))')
-      .run(String(name).trim(), mail, hashPassword(password), role, JSON.stringify(perms));
+    const r = db.prepare('INSERT INTO users (name, email, password, role, permissions, active, associe, session_key) VALUES (?, ?, ?, ?, ?, 1, ?, lower(hex(randomblob(16))))')
+      .run(String(name).trim(), mail, hashPassword(password), role, JSON.stringify(perms), req.body.associe ? 1 : 0);
     res.status(201).json(publicUser(getUser(r.lastInsertRowid)));
   });
 
@@ -79,7 +84,8 @@ export default function(db: any) {
     const losesAdmin = target.role === 'admin' && target.active !== 0 && (role !== 'admin' || active === 0);
     if (losesAdmin && activeAdmins() <= 1) return res.status(400).json({ error: 'Il doit rester au moins un administrateur actif' });
     const nextPerms = role === 'admin' ? [] : (perms ?? permissionsOf(target));
-    db.prepare('UPDATE users SET role = ?, active = ?, permissions = ? WHERE id = ?').run(role, active, JSON.stringify(nextPerms), target.id);
+    const associe = b.associe === undefined ? (target.associe ? 1 : 0) : (b.associe ? 1 : 0);
+    db.prepare('UPDATE users SET role = ?, active = ?, associe = ?, permissions = ? WHERE id = ?').run(role, active, associe, JSON.stringify(nextPerms), target.id);
     res.json(publicUser(getUser(target.id)));
   });
 

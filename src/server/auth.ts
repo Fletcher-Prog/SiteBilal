@@ -17,7 +17,7 @@ export function permissionsOf(u: any): string[] {
 }
 
 export function publicUser(u: any) {
-  return { id: u.id, name: u.name, email: u.email ?? '', role: u.role, active: u.active ?? 1, permissions: permissionsOf(u) };
+  return { id: u.id, name: u.name, email: u.email ?? '', role: u.role, active: u.active ?? 1, associe: u.associe ? 1 : 0, permissions: permissionsOf(u) };
 }
 
 type Rule = { read: string[] | '*'; write: string[] };
@@ -50,7 +50,7 @@ export function authGuard(db: any) {
     if (!token) return res.status(401).json({ error: 'Authentification requise' });
     let payload: any;
     try { payload = jwt.verify(token, SECRET); } catch { return res.status(401).json({ error: 'Session expirée, reconnectez-vous' }); }
-    const row = db.prepare('SELECT id, name, email, role, active, permissions, session_key FROM users WHERE name = ?').get(payload?.name);
+    const row = db.prepare('SELECT id, name, email, role, active, associe, permissions, session_key FROM users WHERE name = ?').get(payload?.name);
     // Un jeton de connexion porte la clé de session du compte : un compte supprimé puis recréé sous le même nom ne réutilise pas l'ancienne session.
     if (!row || row.active === 0 || (payload?.sk && payload.sk !== row.session_key)) return res.status(401).json({ error: 'Compte introuvable ou désactivé' });
     const { session_key: _sk, ...user } = row;

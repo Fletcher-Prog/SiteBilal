@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import api from '../lib/api.js';
-import { useList, Status, Modal, Field, eur, num, inputCls, btnPrimary, btnGhost, card } from '../components/ui.js';
+import { useList, Status, Modal, Field, eur, num, inputCls, btnPrimary, btnGhost, card, AssocieSelect } from '../components/ui.js';
 
 const STATUT: Record<string, { label: string; cls: string }> = {
   brouillon: { label: 'Brouillon', cls: 'bg-slate-100 text-slate-700' },
@@ -148,11 +148,7 @@ export default function DevisView({ onVoirContrats }: { onVoirContrats: () => vo
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Associé (trésorerie)">
-                <select name="qui" defaultValue={edit.qui ?? ''} className={inputCls}>
-                  <option value="">— Non assigné —</option>
-                  <option value="Bilel">Bilel</option>
-                  <option value="Oussama">Oussama</option>
-                </select>
+                <AssocieSelect isNew={!edit.id} value={edit.qui} empty={{ value: '', label: '— Non assigné —' }} />
               </Field>
               <Field label="Statut">
                 <select name="statut" defaultValue={edit.statut && edit.statut !== 'accepte' ? edit.statut : 'brouillon'} className={inputCls}>

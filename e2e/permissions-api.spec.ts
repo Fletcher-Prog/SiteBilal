@@ -82,7 +82,7 @@ test.describe('Permissions par compte', () => {
     // Tableau de bord sans trésorerie : les montants des associés ne sont pas envoyés
     await request.patch(`${BASE}/auth/users/${created.id}`, { data: { permissions: ['dashboard'] } });
     const dash = await (await request.get(`${BASE}/dashboard`, { headers: H })).json();
-    expect(dash.tresorerie_bilel).toBeUndefined();
+    expect(dash.tresorerie_associes).toBeUndefined();
     expect(dash.dernieres_operations).toBeUndefined();
     expect(dash.impayes).toBeDefined();
 

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import api from '../lib/api.js';
 import { Field, Modal, btnPrimary, btnSecondary, eur, inputCls } from './Vitrines.js';
+import { AssocieSelect, useAssocieOptions, useMyName } from '../components/ui.js';
 
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
-const TRANSPORTEURS = ['', 'Bilel', 'Oussama', 'Transports Dubois', 'Société Rapid Froid'];
 const mIdx = (d: Date) => d.getFullYear() * 12 + d.getMonth();
 const parse = (s: string) => new Date(s + 'T00:00:00');
 const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
@@ -225,14 +225,16 @@ function BookingDetail({ id, siblings, onSelect, onClose, onEdit }: { id: number
 }
 
 function BookingForm({ vitrines, booking, onClose, onSaved }: { vitrines: any[]; booking?: any; onClose: () => void; onSaved: () => void }) {
+  const me = useMyName();
+  const transporteurs = useAssocieOptions();
   const [f, setF] = useState<any>(booking ? {
     vitrine_id: String(booking.vitrine_id ?? ''), client_name: booking.client_name ?? '', start_date: booking.start_date ?? today(),
     duration_months: String(booking.type_duree === 'courte' ? (booking.duree_jours ?? booking.duration_months ?? 1) : (booking.duration_months ?? 1)),
     date_fin: booking.date_fin ?? '',
     montant: booking.montant ?? '', transporteur: booking.transporteur ?? '', type_duree: booking.type_duree ?? 'longue',
-    qui: booking.qui ?? 'Bilel', tel_client: booking.tel_client ?? '', adresse_livraison: booking.adresse_livraison ?? '',
+    qui: booking.qui ?? '', tel_client: booking.tel_client ?? '', adresse_livraison: booking.adresse_livraison ?? '',
     maint: booking.etat === 'maintenance',
-  } : { vitrine_id: '', client_name: '', start_date: today(), duration_months: '1', date_fin: '', montant: '', transporteur: '', type_duree: 'longue', qui: 'Bilel', tel_client: '', adresse_livraison: '', maint: false });
+  } : { vitrine_id: '', client_name: '', start_date: today(), duration_months: '1', date_fin: '', montant: '', transporteur: '', type_duree: 'longue', qui: me, tel_client: '', adresse_livraison: '', maint: false });
   const short = f.type_duree === 'courte';
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -302,17 +304,13 @@ function BookingForm({ vitrines, booking, onClose, onSaved }: { vitrines: any[];
         <div className="grid grid-cols-2 gap-3">
           <Field label="Montant (€)"><input className={inputCls} type="number" min="0" step="any" inputMode="decimal" value={f.montant} onChange={set('montant')} /></Field>
           <Field label="Transporteur">
-            <select className={inputCls} value={f.transporteur} onChange={set('transporteur')}>
-              {TRANSPORTEURS.map(t => <option key={t} value={t}>{t || '—'}</option>)}
-            </select>
+            <input className={inputCls} list="transporteurs" value={f.transporteur} onChange={set('transporteur')} placeholder="Associé ou société" />
+            <datalist id="transporteurs">{transporteurs.map((t) => <option key={t} value={t} />)}</datalist>
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Encaissé par">
-            <select className={inputCls} value={f.qui} onChange={set('qui')}>
-              <option value="Bilel">Bilel</option>
-              <option value="Oussama">Oussama</option>
-            </select>
+            <AssocieSelect isNew={!booking} value={f.qui} empty={{ value: '', label: '—' }} onChange={(v) => setF({ ...f, qui: v })} />
           </Field>
           <Field label="Téléphone client"><input className={inputCls} type="tel" value={f.tel_client} onChange={set('tel_client')} placeholder="06 12 34 56 78" /></Field>
         </div>

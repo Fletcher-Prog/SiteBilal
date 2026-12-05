@@ -56,7 +56,7 @@ export default function Dashboard() {
   const ca = Number(caLoc.total) || 0;
   const objectif = Number(caLoc.objectif) || OBJECTIF;
   const pct = Math.min(100, Math.round((ca / objectif) * 100));
-  const associes = [data.tresorerie_bilel, data.tresorerie_oussama].filter(Boolean);
+  const associes: any[] = data.tresorerie_associes || [];
   const vacantes = data.vitrines_vacantes || [];
   const resas = data.prochaines_reservations || [];
   const ops = data.dernieres_operations || [];

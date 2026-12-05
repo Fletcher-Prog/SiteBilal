@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import DevisView from './Devis.js';
 import api from '../lib/api.js';
-import { useList, PageHeader, Status, Modal, Field, FormActions, useSave, eur, num, inputCls, btnPrimary, btnGhost, btnDanger, card } from '../components/ui.js';
+import { useList, PageHeader, Status, Modal, Field, FormActions, useSave, eur, num, inputCls, btnPrimary, btnGhost, btnDanger, card, AssocieSelect } from '../components/ui.js';
 import { btnSecondary } from './Vitrines.js';
 
 const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
@@ -464,11 +464,7 @@ export default function Contrats() {
               <Field label="Montant fixe (€)"><input name="montant_fixe" type="number" step="any" defaultValue={edit.montant_fixe ?? ''} className={inputCls} placeholder="Location courte" /></Field>
             </div>
             <Field label="Associé (trésorerie)">
-              <select name="qui" defaultValue={edit.qui ?? ''} className={inputCls}>
-                <option value="">— Non assigné —</option>
-                <option value="Bilel">Bilel</option>
-                <option value="Oussama">Oussama</option>
-              </select>
+              <AssocieSelect isNew={!edit.id} value={edit.qui} empty={{ value: '', label: '— Non assigné —' }} />
             </Field>
             <Field label="Conditions"><textarea name="conditions" rows={3} defaultValue={edit.conditions ?? ''} className={inputCls} /></Field>
             <FormActions saving={saving} error={saveErr} onCancel={() => setEdit(null)} />

@@ -87,7 +87,10 @@ export default function(db: any) {
     res.json({
       impayes: { count: impayes_detail.length, total: impayes_detail.reduce((a: number, r: any) => a + (Number(r.montant) || 0), 0), detail: impayes_detail },
       ca_location, ca_longue: ca_longue.s, ca_courte: ca_courte.s,
-      ...(seesTreso ? { tresorerie_bilel: treso('Bilel'), tresorerie_oussama: treso('Oussama'), dernieres_operations } : {}),
+      ...(seesTreso ? {
+        tresorerie_associes: (all('SELECT name FROM users WHERE associe = 1 AND active != 0 ORDER BY name COLLATE NOCASE') as { name: string }[]).map((a) => treso(a.name)),
+        dernieres_operations,
+      } : {}),
       vitrines_vacantes, valeur_parc, prochaines_reservations,
       repartition_par_lieu, alertes,
     });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import api from '../lib/api.js';
+import { useAuth } from '../App.js';
 
 export const eur = (n: any) => (n == null || n === '' || isNaN(Number(n)) ? '—' : Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }));
 export const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500';
@@ -100,3 +101,50 @@ export function useSave(path: string, onDone: () => void) {
 }
 
 export const num = (v: string) => (v === '' ? null : Number(v));
+
+// ---------- Associés ----------
+// Liste des comptes cochés « Associé » dans Paramètres → Comptes (chargée une fois, partagée entre les écrans).
+let associesCache: Promise<string[]> | null = null;
+export function useAssocies(): string[] {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    associesCache ??= api.get('/auth/associes').then((r: any) => (Array.isArray(r) ? r.map((a: any) => String(a.name)) : []))
+      .catch(() => { associesCache = null; return []; });
+    let live = true;
+    associesCache.then((n) => live && setNames(n));
+    return () => { live = false; };
+  }, []);
+  return names;
+}
+export const resetAssocies = () => { associesCache = null; };
+
+/** Options proposées : associés + compte connecté + valeur déjà enregistrée (même si ce n'est plus un associé). */
+export function useAssocieOptions(current?: string | null): string[] {
+  const associes = useAssocies();
+  const { user } = useAuth();
+  const out: string[] = [];
+  for (const n of [...associes, user?.name, current]) if (n && !out.some((o) => o.toLowerCase() === String(n).toLowerCase())) out.push(String(n));
+  return out;
+}
+
+/** Valeur par défaut d'un nouvel enregistrement : le compte connecté. */
+export function useMyName(): string {
+  return useAuth().user?.name || '';
+}
+
+/** Liste déroulante « Associé ». Nouvel enregistrement → le compte connecté est présélectionné. */
+export function AssocieSelect({ name = 'qui', value, isNew, empty, onChange, label }: {
+  name?: string; value?: string | null; isNew: boolean; empty?: { value: string; label: string }; onChange?: (v: string) => void; label?: string;
+}) {
+  const me = useMyName();
+  const initial = isNew ? me : (value ?? empty?.value ?? '');
+  const controlled = onChange !== undefined;
+  const options = useAssocieOptions(controlled ? value : initial);
+  return (
+    <select name={name} aria-label={label} className={inputCls}
+      {...(controlled ? { value: value ?? '', onChange: (e) => onChange!(e.target.value) } : { defaultValue: initial })}>
+      {empty && <option value={empty.value}>{empty.label}</option>}
+      {options.filter((o) => o !== empty?.value).map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}

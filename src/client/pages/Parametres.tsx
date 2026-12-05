@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../lib/api.js';
-import { PageHeader, Status, Field, inputCls, btnPrimary, btnGhost, card } from '../components/ui.js';
+import { PageHeader, Status, Field, inputCls, btnPrimary, btnGhost, card, resetAssocies } from '../components/ui.js';
 import { useAuth } from '../App.js';
 import { PERMISSIONS } from '../lib/permissions.js';
 
@@ -75,7 +75,7 @@ export default function Parametres() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<any[]>([]);
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'user', permissions: ['planning'] as string[] });
+  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'user', permissions: ['planning'] as string[], associe: false });
   const [editAccess, setEditAccess] = useState<{ id: number; role: string; permissions: string[] } | null>(null);
   const [pwdEdit, setPwdEdit] = useState<{ id: number; value: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,7 +88,7 @@ export default function Parametres() {
   // Un non-admin ne peut pas donner un droit qu'il n'a pas lui-même, ni créer d'admin.
   const grantable = (p: string) => (p === '__admin' ? isAdmin : isAdmin || can(p));
   // Accès proposé par défaut à un nouveau compte, limité à ce que l'on a le droit de donner.
-  const emptyUser = () => ({ name: '', email: '', password: '', role: 'user', permissions: ['planning'].filter(grantable) });
+  const emptyUser = () => ({ name: '', email: '', password: '', role: 'user', permissions: ['planning'].filter(grantable), associe: false });
 
   useEffect(() => {
     const jobs: Promise<any>[] = [];
@@ -115,15 +115,22 @@ export default function Parametres() {
   const addUser = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
     try {
-      const created = await api.post('/auth/users', { name: newUser.name.trim(), email: newUser.email.trim(), password: newUser.password, role: newUser.role, permissions: newUser.permissions });
+      const created = await api.post('/auth/users', { name: newUser.name.trim(), email: newUser.email.trim(), password: newUser.password, role: newUser.role, permissions: newUser.permissions, associe: newUser.associe });
+      resetAssocies();
       setUsers((l) => [...l, created]);
       setNewUser(emptyUser()); setShowAddUser(false);
     } catch (err: any) { setError(err.message); }
   };
   const replaceUser = (u: any) => setUsers((l) => l.map((x) => (x.id === u.id ? u : x)));
+  // « Associé » : le compte apparaît dans les listes Associé / Encaissé par et a sa trésorerie sur le tableau de bord.
+  const toggleAssocie = async (u: any) => {
+    setError('');
+    replaceUser({ ...u, associe: u.associe ? 0 : 1 }); // affichage immédiat, annulé si le serveur refuse
+    try { replaceUser(await api.patch(`/auth/users/${u.id}`, { associe: !u.associe })); resetAssocies(); } catch (err: any) { replaceUser(u); setError(err.message); }
+  };
   const toggleUser = async (u: any) => {
     setError('');
-    try { replaceUser(await api.patch(`/auth/users/${u.id}`, { active: !isActive(u) })); } catch (err: any) { setError(err.message); }
+    try { replaceUser(await api.patch(`/auth/users/${u.id}`, { active: !isActive(u) })); resetAssocies(); } catch (err: any) { setError(err.message); }
   };
   const saveAccess = async () => {
     if (!editAccess) return;
@@ -145,6 +152,7 @@ export default function Parametres() {
     setError('');
     try {
       await api.delete(`/auth/users/${u.id}`);
+      resetAssocies();
       if (self) return logout();
       setUsers((l) => l.filter((x) => x.id !== u.id));
     }
@@ -189,6 +197,10 @@ export default function Parametres() {
                       <div className="text-xs text-teal-700">{accessSummary(u)}</div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <label className="inline-flex min-h-[40px] items-center gap-1 text-xs text-slate-600">
+                        <input type="checkbox" name={`associe-${u.name}`} checked={!!u.associe} onChange={() => toggleAssocie(u)} />
+                        Associé
+                      </label>
                       <span className={`rounded-full px-2 py-0.5 text-xs ${isActive(u) ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{isActive(u) ? 'Actif' : 'Désactivé'}</span>
                       {isAdmin && <button type="button" className={btnGhost} onClick={() => setPwdEdit(pwdEdit?.id === u.id ? null : { id: u.id, value: '' })}>Mot de passe</button>}
                       {u.id !== me?.id && <>
@@ -226,6 +238,10 @@ export default function Parametres() {
                 <Field label="Nom"><input name="name" required value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} className={inputCls} /></Field>
                 <Field label="Email"><input name="email" type="text" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} className={inputCls} /></Field>
                 <Field label="Mot de passe"><input name="password" type="text" required value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} className={inputCls} /></Field>
+                <label className="mb-3 flex min-h-[32px] items-center gap-2 text-sm">
+                  <input type="checkbox" name="associe" checked={newUser.associe} onChange={(e) => setNewUser({ ...newUser, associe: e.target.checked })} />
+                  Associé (apparaît dans les listes « Associé » / « Encaissé par » et sur le tableau de bord)
+                </label>
                 <div className="mb-3">
                   <AccessEditor role={newUser.role} perms={newUser.permissions} allowed={grantable} onChange={(role, permissions) => setNewUser({ ...newUser, role, permissions })} />
                 </div>

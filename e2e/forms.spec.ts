@@ -134,7 +134,7 @@ test.describe('Frontend — Forms & Interactions', () => {
     await dlg.getByLabel('Date de début *').fill('2034-09-01');
     await dlg.getByLabel('Durée (mois)', { exact: true }).fill('3');
     await dlg.getByLabel('Montant (€)').fill('1800');
-    await dlg.getByLabel('Transporteur').selectOption('Bilel');
+    await dlg.getByLabel('Transporteur').fill('Bilel');
     await dlg.getByLabel('Encaissé par').selectOption('Oussama');
     await dlg.getByLabel('Téléphone client').fill('06 45 78 12 90');
     await dlg.getByLabel('Adresse de livraison').fill('12 rue de la Paix, 75002 Paris');
@@ -161,7 +161,8 @@ test.describe('Frontend — Forms & Interactions', () => {
     await dlg.locator('select[name="type_flux"]').selectOption('sortie');
     await dlg.locator('input[name="montant"]').fill('250');
     await dlg.locator('input[name="date"]').fill('2034-04-12');
-    await dlg.locator('input[name="qui"]').fill('Oussama');
+    await expect(dlg.locator('select[name="qui"]')).toHaveValue('Bilel'); // compte connecté par défaut
+    await dlg.locator('select[name="qui"]').selectOption('Oussama');
     await dlg.locator('input[name="client"]').fill(CLIENT);
     await dlg.locator('textarea[name="commentaire"]').fill('Recharge gaz R290');
     await dlg.getByRole('button', { name: 'Enregistrer' }).click();
