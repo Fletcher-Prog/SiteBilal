@@ -1,0 +1,22 @@
+name: Bac à sable
+on:
+  push:
+    branches: ["develop"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Envoyer la version au bac à sable
+        env:
+          ATELIER_DEPLOY_KEY: ${{ secrets.ATELIER_DEPLOY_KEY }}
+          ATELIER_DEPLOY_HOST: ${{ secrets.ATELIER_DEPLOY_HOST }}
+          ATELIER_DEPLOY_USER: ${{ secrets.ATELIER_DEPLOY_USER }}
+        run: |
+          install -m 600 /dev/null key
+          printf '%s\n' "$ATELIER_DEPLOY_KEY" > key
+          version="$(git rev-parse --short=7 HEAD)"
+          git archive --format=tar.gz HEAD | ssh -i key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+            "$ATELIER_DEPLOY_USER@$ATELIER_DEPLOY_HOST" "deploy $version"
+          rm -f key
