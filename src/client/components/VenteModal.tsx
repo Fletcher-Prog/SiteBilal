@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import api from '../lib/api.js';
+import { printFacturePdf } from '../pages/Contrats.js';
 import { Field, Modal, btnDanger, btnPrimary, btnSecondary, eur, inputCls } from '../pages/Vitrines.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -21,6 +22,14 @@ export default function VenteModal({ vitrine, vente, vitrines, onClose, onSaved 
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  // Facture de vente : champs acheteur, créée (ou mise à jour) à l'enregistrement puis ouverte en PDF
+  const [fac, setFac] = useState<any>(null);
+  const [facData, setFacData] = useState<any>(null); // facture déjà émise pour cette vente
+  useEffect(() => {
+    if (vente?.id) api.get(`/factures?vente_id=${vente.id}`).then((l: any[]) => setFacData(l[0] ?? null)).catch(() => {});
+  }, [vente?.id]);
+  const setFacF = (k: string) => (e: any) => setFac({ ...fac, [k]: e.target.value });
+  const ouvrirFacture = () => setFac({ client: facData?.client ?? '', adresse_client: facData?.adresse_client ?? '', tel_client: facData?.tel_client ?? '', notes: facData?.notes ?? '' });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const marge = (Number(f.prix_vente) || 0) - (Number(f.prix_achat) || 0) - (Number(f.frais) || 0);
   const label = vitrine ? `${vitrine.serial} — ${vitrine.model}` : null;
@@ -39,7 +48,16 @@ export default function VenteModal({ vitrine, vente, vitrines, onClose, onSaved 
       date_achat: f.date_achat || null, date_vente: f.date_vente || null, commentaire: f.commentaire,
     };
     try {
-      if (vente?.id) await api.put(`/ventes/${vente.id}`, body); else await api.post('/ventes', body);
+      const saved = vente?.id ? await api.put(`/ventes/${vente.id}`, body) : await api.post('/ventes', body);
+      if (fac) {
+        const v = vitrine ?? vitrines?.find((x) => String(x.id) === f.vitrine_id);
+        const facture = await api.post('/factures', {
+          vente_id: saved.id, vitrine_id: body.vitrine_id, client: fac.client.trim(), adresse_client: fac.adresse_client.trim(), tel_client: fac.tel_client.trim(),
+          notes: fac.notes, montant: body.prix_vente, date_emission: body.date_vente || today(), statut: 'payee',
+          modele: v?.model ?? null, serial_vitrine: v?.serial ?? null,
+        });
+        printFacturePdf(facture, await api.get('/settings').catch(() => ({})));
+      }
       onSaved();
     } catch (x: any) { setErr(x.message); setBusy(false); }
   };
@@ -75,6 +93,18 @@ export default function VenteModal({ vitrine, vente, vitrines, onClose, onSaved 
           <span className="text-slate-500">Marge</span>
           <strong data-testid="vente-marge" className={marge >= 0 ? 'text-green-700' : 'text-red-700'}>{eur(marge)}</strong>
         </div>
+        {fac ? (
+          <fieldset className="mb-3 rounded-md border border-slate-200 p-3" data-testid="facture-vente">
+            <legend className="px-1 text-sm font-semibold">Facture{facData ? ' (sera mise à jour)' : ''}</legend>
+            <Field label="Nom de l'acheteur *"><input name="facture_client" className={inputCls} required maxLength={120} value={fac.client} onChange={setFacF('client')} /></Field>
+            <Field label="Adresse"><input name="facture_adresse" className={inputCls} value={fac.adresse_client} onChange={setFacF('adresse_client')} /></Field>
+            <Field label="Téléphone"><input name="facture_tel" className={inputCls} type="tel" value={fac.tel_client} onChange={setFacF('tel_client')} /></Field>
+            <Field label="Notes sur la facture"><input name="facture_notes" className={inputCls} value={fac.notes} onChange={setFacF('notes')} /></Field>
+            <button type="button" className="text-xs text-slate-500 underline" onClick={() => setFac(null)}>Ne pas générer de facture</button>
+          </fieldset>
+        ) : (
+          <button type="button" className={btnSecondary + ' mb-3 w-full'} onClick={ouvrirFacture}>{facData ? 'Modifier / réimprimer la facture' : 'Générer la facture'}</button>
+        )}
         {err && <div role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{err}</div>}
         {confirmDel ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -86,7 +116,7 @@ export default function VenteModal({ vitrine, vente, vitrines, onClose, onSaved 
           <div className="flex flex-wrap justify-end gap-2">
             {vente?.id && <button type="button" className={btnDanger + ' mr-auto'} onClick={() => setConfirmDel(true)}>Annuler la vente</button>}
             <button type="button" className={btnSecondary} onClick={onClose}>Fermer</button>
-            <button type="submit" className={btnPrimary} disabled={busy}>{vente?.id ? 'Enregistrer' : 'Valider la vente'}</button>
+            <button type="submit" className={btnPrimary} disabled={busy}>{fac ? (vente?.id ? 'Enregistrer + facture' : 'Valider + facture') : vente?.id ? 'Enregistrer' : 'Valider la vente'}</button>
           </div>
         )}
       </form>

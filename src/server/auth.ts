@@ -31,7 +31,7 @@ const RULES: Record<string, Rule> = {
   clients: { read: '*', write: ['contrats'] },
   settings: { read: '*', write: ['parametres'] },
   contrats: { read: ['contrats', 'planning'], write: ['contrats'] },
-  factures: { read: ['contrats', 'planning', 'dashboard'], write: ['contrats', 'dashboard'] },
+  factures: { read: ['contrats', 'planning', 'dashboard', 'ventes'], write: ['contrats', 'dashboard', 'ventes'] },
   'devis-location': { read: ['contrats', 'vitrines'], write: ['contrats', 'vitrines'] },
   prospection: { read: ['contrats'], write: ['contrats'] },
   flux: { read: ['tresorerie'], write: ['tresorerie'] },

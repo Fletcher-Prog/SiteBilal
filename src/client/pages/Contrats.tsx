@@ -247,7 +247,9 @@ ${c.conditions ? `<div class="section"><h2>Conditions particulières</h2><p>${es
   htmlPdf(`Contrat de location – ${c.client_nom || c.client}`, body);
 }
 
-function printFacturePdf(f: any, settings: Record<string, string>) {
+// Facture de vente (f.vente_id) : même modèle, désignation « Vente » et date de vente à la place de la période
+export function printFacturePdf(f: any, settings: Record<string, string>) {
+  const vente = (h: string) => f.vente_id ? h.replace('Location vitrine réfrigérée', 'Vente vitrine réfrigérée').replace(/<p[^>]*>La vitrine louée reste la propriété[^<]*<\/p>/, '') : h;
   const tplFacture = settings['template_facture_html'];
   if (tplFacture) {
     const ht = Number(f.montant) || 0;
@@ -255,7 +257,7 @@ function printFacturePdf(f: any, settings: Record<string, string>) {
     const tvaAmt = ht * tvaRate / 100;
     const vars: Record<string, string> = {
       numero: f.numero || '', client: f.client || '', adresse_client: f.adresse_client || '',
-      tel_client: f.tel_client || '', periode: f.periode ? fmtMonth(f.periode) : '',
+      tel_client: f.tel_client || '', periode: f.periode ? fmtMonth(f.periode) : f.vente_id ? fmtDate(f.date_emission) : '',
       montant: eur(ht), tva: eur(tvaAmt), tva_pct: String(tvaRate), total_ttc: eur(ht + tvaAmt),
       date_emission: fmtDate(f.date_emission || new Date().toISOString().slice(0, 10)),
       marque: f.marque || '', modele: f.modele || f.vitrine_model || '',
@@ -267,7 +269,7 @@ function printFacturePdf(f: any, settings: Record<string, string>) {
       company_email: settings.company_email || settings.email?.replace(/"/g, '') || '',
       company_iban: settings.company_iban || '', company_bic: settings.company_bic || '',
     };
-    htmlPdfFull(`Facture ${f.numero} – ${f.client}`, applyTemplate(tplFacture, vars));
+    htmlPdfFull(`Facture ${f.numero} – ${f.client}`, vente(applyTemplate(tplFacture, vars)));
     return;
   }
   const co = settings.company_nom || settings.nom?.replace(/"/g, '') || 'OB LOCATION';
@@ -294,7 +296,7 @@ function printFacturePdf(f: any, settings: Record<string, string>) {
 </div>
 <table>
   <tr><th>Désignation</th><th>Marque / Modèle</th><th>N° Série</th><th>Période</th><th>Montant HT</th></tr>
-  <tr><td>Location vitrine réfrigérée</td><td>${esc(f.marque || '')} ${esc(f.modele || f.vitrine_model || '')}</td><td>${esc(f.serial_vitrine || f.vitrine_serial || '')}</td><td>${f.periode ? esc(fmtMonth(f.periode)) : ''}</td><td>${eur(ht)}</td></tr>
+  <tr><td>Location vitrine réfrigérée</td><td>${esc(f.marque || '')} ${esc(f.modele || f.vitrine_model || '')}</td><td>${esc(f.serial_vitrine || f.vitrine_serial || '')}</td><td>${f.periode ? esc(fmtMonth(f.periode)) : f.vente_id ? fmtDate(f.date_emission) : ''}</td><td>${eur(ht)}</td></tr>
 </table>
 <table style="max-width:300px;margin-left:auto">
   <tr><td>Total HT</td><td style="text-align:right">${eur(ht)}</td></tr>
@@ -311,7 +313,7 @@ ${iban ? `<div class="section"><h2>Règlement</h2><p>IBAN : <strong>${esc(iban)}
   <p style="font-size:8.5pt;color:#555;text-align:center;margin-top:0.5em">Facture payable à réception${tvaExonere ? ' · TVA non applicable – Art. 293B du CGI' : ''}</p>
 </div>`;
 
-  htmlPdf(`Facture ${f.numero || f.id} – ${f.client}`, body);
+  htmlPdf(`Facture ${f.numero || f.id} – ${f.client}`, vente(body));
 }
 
 /* ── Component ── */

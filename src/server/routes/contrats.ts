@@ -31,8 +31,36 @@ export function generateFacturesForContrat(db: any, contratId: number) {
   }
 }
 
+// Un contrat = une réservation au planning (liée par contrat_id) : historique et CA de la vitrine.
+// L'état suit les factures du contrat (payé quand toutes sont payées) ; montant = total facturé.
+export function syncBookingForContrat(db: any, contratId: any) {
+  const c = db.prepare('SELECT * FROM contrats WHERE id = ?').get(contratId);
+  const b = db.prepare('SELECT * FROM bookings WHERE contrat_id = ?').get(contratId);
+  if (!c || !c.vitrine_id || !c.date_debut) {
+    if (b) db.prepare('DELETE FROM bookings WHERE id = ?').run(b.id);
+    return;
+  }
+  const f = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(montant), 0) AS total, SUM(COALESCE(statut, '') != 'payee') AS unpaid, MAX(date_paiement) AS dp FROM factures WHERE contrat_id = ?").get(contratId);
+  const jours = c.date_fin ? Math.round((Date.parse(c.date_fin) - Date.parse(c.date_debut)) / 86400000) : null;
+  const courte = jours != null && jours < 28;
+  const paye = f.n > 0 && !f.unpaid;
+  const row: Record<string, any> = {
+    contrat_id: c.id, vitrine_id: c.vitrine_id, client_name: c.client || '', start_date: c.date_debut, date_fin: c.date_fin || null,
+    type_duree: courte ? 'courte' : 'longue', duree_jours: courte ? jours : null,
+    duration_months: courte ? 1 : c.duree || (jours ? Math.max(1, Math.round(jours / 30)) : 1),
+    montant: f.total, tel_client: c.tel_client || null, adresse_livraison: c.adresse_client || null, qui: c.qui || null,
+  };
+  // Un état posé à la main (annulée, terminée, maintenance) n'est pas écrasé
+  if (!b || ['paye', 'impaye', null, ''].includes(b.etat)) Object.assign(row, { etat: paye ? 'paye' : 'impaye', date_paiement: paye ? f.dp : null });
+  const keys = Object.keys(row);
+  if (b) db.prepare(`UPDATE bookings SET ${keys.map((k) => k + ' = ?').join(',')} WHERE id = ?`).run(...keys.map((k) => row[k]), b.id);
+  else db.prepare(`INSERT INTO bookings (${keys.join(',')}, created_at) VALUES (${keys.map(() => '?').join(',')}, ?)`).run(...keys.map((k) => row[k]), new Date().toISOString());
+}
+
 export default function(db: any) {
   const router = Router();
+  // Rattrapage : contrats créés avant la synchro sans réservation au planning
+  for (const c of db.prepare('SELECT id FROM contrats WHERE id NOT IN (SELECT contrat_id FROM bookings WHERE contrat_id IS NOT NULL)').all()) syncBookingForContrat(db, c.id);
 
   router.get('/', (_req, res) => {
     try {
@@ -62,6 +90,7 @@ export default function(db: any) {
         .run(...keys.map(k => d[k]));
       const contrat = db.prepare('SELECT * FROM contrats WHERE id = ?').get(info.lastInsertRowid);
       generateFacturesForContrat(db, contrat.id);
+      syncBookingForContrat(db, contrat.id);
       res.status(201).json(contrat);
     } catch (e: any) {
       res.status(400).json({ error: e.message });
@@ -75,6 +104,7 @@ export default function(db: any) {
       const keys = Object.keys(d);
       if (keys.length) db.prepare(`UPDATE contrats SET ${keys.map(k => k + ' = ?').join(',')} WHERE id = ?`).run(...keys.map(k => d[k]), req.params.id);
       generateFacturesForContrat(db, Number(req.params.id));
+      syncBookingForContrat(db, req.params.id);
       res.json(db.prepare('SELECT * FROM contrats WHERE id = ?').get(req.params.id));
     } catch (e: any) {
       res.status(400).json({ error: e.message });
@@ -84,6 +114,7 @@ export default function(db: any) {
   router.delete('/:id', (req, res) => {
     try {
       db.prepare('DELETE FROM factures WHERE contrat_id = ?').run(req.params.id);
+      db.prepare('DELETE FROM bookings WHERE contrat_id = ?').run(req.params.id);
       const info = db.prepare('DELETE FROM contrats WHERE id = ?').run(req.params.id);
       if (!info.changes) return res.status(404).json({ error: 'Introuvable' });
       res.json({ ok: true });

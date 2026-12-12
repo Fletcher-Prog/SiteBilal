@@ -23,7 +23,9 @@ export default function VitrineDetail() {
   const [nfcMsg, setNfcMsg] = useState('');
   const [nfcBusy, setNfcBusy] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
-  const [addingIntervention, setAddingIntervention] = useState(false);
+  const [intervention, setIntervention] = useState<any>(null); // {} = nouvelle, {id,…} = modification
+  const [confirmDelInt, setConfirmDelInt] = useState(false);
+  const closeInt = () => { setIntervention(null); setConfirmDelInt(false); };
   const [intBusy, setIntBusy] = useState(false);
   const [selling, setSelling] = useState(false);
   const { can } = useAuth();
@@ -195,7 +197,7 @@ export default function VitrineDetail() {
                 <tr key={b.id} className="border-b border-slate-100 last:border-0">
                   <td className="px-3 py-2">{b.client_name}</td>
                   <td className="px-3 py-2">{fmtDate(b.start_date)}</td>
-                  <td className="px-3 py-2">{b.duration_months} mois</td>
+                  <td className="px-3 py-2">{b.type_duree === 'courte' && b.duree_jours ? `${b.duree_jours} j` : `${b.duration_months} mois`}</td>
                   <td className="px-3 py-2 tabular-nums">{eur(b.montant)}</td>
                   <td className="px-3 py-2">{b.transporteur || '—'}</td>
                   <td className="px-3 py-2">{etatLabel[b.etat] ?? b.etat ?? '—'}</td>
@@ -209,20 +211,21 @@ export default function VitrineDetail() {
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Historique des interventions</h2>
-          <button className={btnPrimary} onClick={() => setAddingIntervention(true)}>+ Intervention</button>
+          <button className={btnPrimary} onClick={() => setIntervention({})}>+ Intervention</button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
-            <thead><tr className="border-b-2 border-slate-200">{['Date', 'Type', 'Température', 'Coût', 'Notes'].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr className="border-b-2 border-slate-200">{['Date', 'Type', 'Température', 'Coût', 'Notes', ''].map(h => <th key={h} className={th}>{h}</th>)}</tr></thead>
             <tbody>
-              {!v.interventions?.length && <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-500">Aucune intervention</td></tr>}
+              {!v.interventions?.length && <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-500">Aucune intervention</td></tr>}
               {v.interventions?.map((i: any) => (
-                <tr key={i.id} className="border-b border-slate-100 last:border-0">
+                <tr key={i.id} className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50" onClick={() => setIntervention(i)}>
                   <td className="px-3 py-2">{fmtDate(i.date)}</td>
                   <td className="px-3 py-2">{i.type}</td>
                   <td className="px-3 py-2">{i.temperature != null ? `${i.temperature} °C` : '—'}</td>
                   <td className="px-3 py-2 tabular-nums">{eur(i.cout)}</td>
                   <td className="px-3 py-2">{i.notes || '—'}</td>
+                  <td className="px-3 py-2 text-right"><button type="button" className="text-xs text-teal-700 underline">Modifier</button></td>
                 </tr>
               ))}
             </tbody>
@@ -279,45 +282,58 @@ export default function VitrineDetail() {
           </div>
         </Modal>
       )}
-      {addingIntervention && (
-        <Modal title="Nouvelle intervention" onClose={() => setAddingIntervention(false)}>
+      {intervention && (
+        <Modal title={intervention.id ? "Modifier l'intervention" : 'Nouvelle intervention'} onClose={closeInt}>
           <form onSubmit={async (e) => {
             e.preventDefault();
             setIntBusy(true);
             const fd = new FormData(e.currentTarget);
             try {
-              await api.post('/interventions', {
+              const body = {
                 vitrine_id: v.id,
                 date: fd.get('date'),
                 type: fd.get('type'),
                 temperature: fd.get('temperature') ? Number(fd.get('temperature')) : null,
                 cout: fd.get('cout') ? Number(fd.get('cout')) : null,
                 notes: fd.get('notes'),
-                frigoriste_id: null,
-              });
-              const updated = await api.get(`/vitrines/${v.id}`);
-              setV(updated);
-              setAddingIntervention(false);
+                frigoriste_id: intervention.frigoriste_id ?? null,
+              };
+              if (intervention.id) await api.put(`/interventions/${intervention.id}`, body); else await api.post('/interventions', body);
+              setV(await api.get(`/vitrines/${v.id}`));
+              closeInt();
             } catch (err: any) { setError(err.message); }
             setIntBusy(false);
           }}>
-            <Field label="Date *"><input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className={inputCls} /></Field>
+            <Field label="Date *"><input name="date" type="date" required defaultValue={intervention.date ?? new Date().toISOString().slice(0, 10)} className={inputCls} /></Field>
             <Field label="Type *">
-              <select name="type" required className={inputCls}>
+              <select name="type" required className={inputCls} defaultValue={intervention.type ?? 'maintenance'}>
                 <option value="maintenance">Maintenance</option>
                 <option value="reparation">Réparation</option>
                 <option value="controle">Contrôle</option>
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Température (°C)"><input name="temperature" type="number" step="0.1" className={inputCls} /></Field>
-              <Field label="Coût (€)"><input name="cout" type="number" step="any" min="0" className={inputCls} /></Field>
+              <Field label="Température (°C)"><input name="temperature" type="number" step="0.1" defaultValue={intervention.temperature ?? ''} className={inputCls} /></Field>
+              <Field label="Coût (€)"><input name="cout" type="number" step="any" min="0" defaultValue={intervention.cout ?? ''} className={inputCls} /></Field>
             </div>
-            <Field label="Notes"><textarea name="notes" rows={2} className={inputCls} /></Field>
-            <div className="flex justify-end gap-2">
-              <button type="button" className={btnSecondary} onClick={() => setAddingIntervention(false)}>Annuler</button>
-              <button type="submit" className={btnPrimary} disabled={intBusy}>Enregistrer</button>
-            </div>
+            <Field label="Notes"><textarea name="notes" rows={2} defaultValue={intervention.notes ?? ''} className={inputCls} /></Field>
+            {confirmDelInt ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <span className="text-sm text-slate-600">Supprimer cette intervention ?</span>
+                <button type="button" className={btnSecondary} onClick={() => setConfirmDelInt(false)}>Non</button>
+                <button type="button" className={btnDanger} disabled={intBusy} onClick={async () => {
+                  setIntBusy(true);
+                  try { await api.delete(`/interventions/${intervention.id}`); setV(await api.get(`/vitrines/${v.id}`)); closeInt(); } catch (err: any) { setError(err.message); }
+                  setIntBusy(false);
+                }}>Confirmer la suppression</button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-end gap-2">
+                {intervention.id && <button type="button" className={btnDanger + ' mr-auto'} onClick={() => setConfirmDelInt(true)}>Supprimer</button>}
+                <button type="button" className={btnSecondary} onClick={closeInt}>Annuler</button>
+                <button type="submit" className={btnPrimary} disabled={intBusy}>Enregistrer</button>
+              </div>
+            )}
           </form>
         </Modal>
       )}

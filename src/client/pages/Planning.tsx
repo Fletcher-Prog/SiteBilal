@@ -233,12 +233,24 @@ function BookingForm({ vitrines, booking, onClose, onSaved }: { vitrines: any[];
     date_fin: booking.date_fin ?? '',
     montant: booking.montant ?? '', transporteur: booking.transporteur ?? '', type_duree: booking.type_duree ?? 'longue',
     qui: booking.qui ?? '', tel_client: booking.tel_client ?? '', adresse_livraison: booking.adresse_livraison ?? '',
-    maint: booking.etat === 'maintenance',
+    maint: booking.etat === 'maintenance', etat: booking.etat && booking.etat !== 'maintenance' ? booking.etat : 'impaye',
   } : { vitrine_id: '', client_name: '', start_date: today(), duration_months: '1', date_fin: '', montant: '', transporteur: '', type_duree: 'longue', qui: me, tel_client: '', adresse_livraison: '', maint: false });
   const short = f.type_duree === 'courte';
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  // Dates renseignées → durée calculée (jours en courte durée, passage auto en courte si < 28 jours)
+  const joursEntre = (a: string, b: string) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 86400000) : 0);
+  const setPeriode = (k: string) => (e: any) => {
+    const n = { ...f, [k]: e.target.value };
+    const j = joursEntre(n.start_date, n.date_fin);
+    if (j > 0) {
+      if (k !== 'type_duree' && j < 28) n.type_duree = 'courte';
+      n.duration_months = String(n.type_duree === 'courte' ? j : Math.max(1, Math.round(j / 30)));
+    }
+    setF(n);
+  };
+  const auto = joursEntre(f.start_date, f.date_fin) > 0;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -257,7 +269,7 @@ function BookingForm({ vitrines, booking, onClose, onSaved }: { vitrines: any[];
       adresse_livraison: f.adresse_livraison.trim(),
       montant: f.montant === '' ? null : Number(f.montant),
       transporteur: f.transporteur,
-      etat: f.maint ? 'maintenance' : booking && booking.etat !== 'maintenance' ? booking.etat : 'impaye',
+      etat: f.maint ? 'maintenance' : f.etat || 'impaye',
     };
     try {
       const c = await api.post('/bookings/check-conflict', body);
@@ -287,19 +299,27 @@ function BookingForm({ vitrines, booking, onClose, onSaved }: { vitrines: any[];
           </select>
         </Field>
         <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.maint} onChange={e => setF({ ...f, maint: e.target.checked })} />Créneau de maintenance</label>
+        {booking && !f.maint && (
+          <Field label="État">
+            <select name="etat" className={inputCls} value={f.etat} onChange={set('etat')}>
+              {['impaye', 'paye', 'termine', 'annulee'].map(k => <option key={k} value={k}>{ETATS[k]}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Type de durée">
-          <select className={inputCls} value={f.type_duree} onChange={set('type_duree')}>
+          <select className={inputCls} value={f.type_duree} onChange={setPeriode('type_duree')}>
             <option value="longue">Longue durée (mois)</option>
             <option value="courte">Courte durée (jours)</option>
           </select>
         </Field>
         <Field label="Client *"><input className={inputCls} required maxLength={80} value={f.client_name} onChange={set('client_name')} placeholder="Ex : Ekolo — Salon gastronomie" /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date de début *"><input className={inputCls} type="date" required value={f.start_date} onChange={set('start_date')} /></Field>
-          <Field label="Date de fin"><input className={inputCls} type="date" value={f.date_fin} onChange={set('date_fin')} /></Field>
+          <Field label="Date de début *"><input className={inputCls} type="date" required value={f.start_date} onChange={setPeriode('start_date')} /></Field>
+          <Field label="Date de fin"><input className={inputCls} type="date" value={f.date_fin} onChange={setPeriode('date_fin')} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={short ? 'Durée (jours)' : 'Durée (mois)'}><input className={inputCls} type="number" min="1" max={short ? 365 : 36} value={f.duration_months} onChange={set('duration_months')} placeholder="Auto si date fin" /></Field>
+          <Field label={short ? 'Durée (jours)' : 'Durée (mois)'}><input name="duree" className={inputCls + (auto ? ' bg-slate-50' : '')} type="number" min="1" max={short ? 365 : 36} value={f.duration_months} onChange={set('duration_months')} readOnly={auto} title={auto ? 'Calculée depuis les dates' : undefined} placeholder="Auto si date fin" /></Field>
+          {auto && <p className="self-end pb-3 text-xs text-slate-500">Calculée depuis les dates</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Montant (€)"><input className={inputCls} type="number" min="0" step="any" inputMode="decimal" value={f.montant} onChange={set('montant')} /></Field>

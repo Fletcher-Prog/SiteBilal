@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pick } from './_crud.js';
+import { syncBookingForContrat } from './contrats.js';
 
 const SQL = 'SELECT t.*, v.serial AS vitrine_serial, v.model AS vitrine_model FROM factures t LEFT JOIN vitrines v ON v.id = t.vitrine_id';
 
@@ -15,13 +16,14 @@ export default function (db: any) {
 
   router.get('/', (req, res) => {
     try {
-      const { contrat_id, client, periode, statut } = req.query as any;
+      const { contrat_id, client, periode, statut, vente_id } = req.query as any;
       const where: string[] = [];
       const params: any[] = [];
       if (contrat_id) { where.push('t.contrat_id = ?'); params.push(contrat_id); }
       if (client) { where.push('t.client = ?'); params.push(client); }
       if (periode) { where.push('t.periode = ?'); params.push(periode); }
       if (statut) { where.push('t.statut = ?'); params.push(statut); }
+      if (vente_id) { where.push('t.vente_id = ?'); params.push(vente_id); }
       const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
       res.json(db.prepare(`${SQL}${w} ORDER BY t.id DESC`).all(...params));
     } catch (e: any) { res.status(500).json({ error: e.message }); }
@@ -37,6 +39,13 @@ export default function (db: any) {
 
   router.post('/', (req, res) => {
     try {
+      const existing = req.body?.vente_id != null && db.prepare('SELECT id FROM factures WHERE vente_id = ?').get(req.body.vente_id);
+      if (existing) {
+        const d = pick(db, 'factures', req.body);
+        const keys = Object.keys(d).filter((k) => k !== 'numero');
+        db.prepare(`UPDATE factures SET ${keys.map((k) => k + ' = ?').join(',')} WHERE id = ?`).run(...keys.map((k) => d[k]), existing.id);
+        return res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(existing.id));
+      }
       const d = pick(db, 'factures', { ...req.body, numero: req.body.numero || nextNumero(db) });
       const keys = Object.keys(d);
       const info = db.prepare(`INSERT INTO factures (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => d[k]));
@@ -50,7 +59,9 @@ export default function (db: any) {
       const d = pick(db, 'factures', req.body);
       const keys = Object.keys(d);
       if (keys.length) db.prepare(`UPDATE factures SET ${keys.map((k) => k + ' = ?').join(',')} WHERE id = ?`).run(...keys.map((k) => d[k]), req.params.id);
-      res.json(db.prepare('SELECT * FROM factures WHERE id = ?').get(req.params.id));
+      const f = db.prepare('SELECT * FROM factures WHERE id = ?').get(req.params.id);
+      if (f.contrat_id) syncBookingForContrat(db, f.contrat_id);
+      res.json(f);
     } catch (e: any) { res.status(400).json({ error: e.message }); }
   });
 
@@ -75,6 +86,7 @@ export default function (db: any) {
       db.prepare('INSERT INTO flux (type_flux, montant, qui, client, mois, commentaire, facture_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
         'location', facture.montant || 0, qui, facture.client || '', mois, label, facture.id
       );
+      if (facture.contrat_id) syncBookingForContrat(db, facture.contrat_id);
 
       res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(req.params.id));
     } catch (e: any) { res.status(400).json({ error: e.message }); }
@@ -90,6 +102,7 @@ export default function (db: any) {
         db.prepare('DELETE FROM flux WHERE facture_id = ? OR (facture_id IS NULL AND commentaire = ?)').run(facture.id, label);
         db.prepare('UPDATE factures SET statut = ?, date_paiement = NULL WHERE id = ?').run('emise', req.params.id);
       })();
+      if (facture.contrat_id) syncBookingForContrat(db, facture.contrat_id);
       res.json(db.prepare(`${SQL} WHERE t.id = ?`).get(req.params.id));
     } catch (e: any) { res.status(400).json({ error: e.message }); }
   });
@@ -121,14 +134,17 @@ export default function (db: any) {
           if (r.changes) created++;
         }
       }
+      for (const c of contrats as any[]) syncBookingForContrat(db, c.id);
     })();
     res.json({ created });
   });
 
   router.delete('/:id', (req, res) => {
     try {
+      const f = db.prepare('SELECT contrat_id FROM factures WHERE id = ?').get(req.params.id);
       const info = db.prepare('DELETE FROM factures WHERE id = ?').run(req.params.id);
       if (!info.changes) return res.status(404).json({ error: 'Introuvable' });
+      if (f?.contrat_id) syncBookingForContrat(db, f.contrat_id);
       res.json({ ok: true });
     } catch (e: any) { res.status(400).json({ error: e.message }); }
   });

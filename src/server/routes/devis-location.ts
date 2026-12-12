@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pick } from './_crud.js';
-import { generateFacturesForContrat } from './contrats.js';
+import { generateFacturesForContrat, syncBookingForContrat } from './contrats.js';
 
 const SQL = `SELECT t.*, v.serial AS vitrine_serial, v.model AS vitrine_model, c.numero AS contrat_numero
   FROM devis_location t LEFT JOIN vitrines v ON v.id = t.vitrine_id LEFT JOIN contrats c ON c.id = t.contrat_id`;
@@ -29,6 +29,7 @@ export default function (db: any) {
       const keys = Object.keys(d);
       const info = db.prepare(`INSERT INTO contrats (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => d[k]));
       generateFacturesForContrat(db, Number(info.lastInsertRowid));
+      syncBookingForContrat(db, info.lastInsertRowid);
       db.prepare("UPDATE devis_location SET statut = 'accepte', contrat_id = ?, date_acceptation = ? WHERE id = ?")
         .run(info.lastInsertRowid, new Date().toISOString().slice(0, 10), devis.id);
     })();

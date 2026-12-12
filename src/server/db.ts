@@ -112,6 +112,8 @@ const migrations = [
   'ALTER TABLE devis_location ADD COLUMN date_acceptation TEXT',
   'ALTER TABLE users ADD COLUMN session_key TEXT',
   'ALTER TABLE users ADD COLUMN associe INTEGER DEFAULT 0',
+  'ALTER TABLE bookings ADD COLUMN contrat_id INTEGER',
+  'ALTER TABLE factures ADD COLUMN vente_id INTEGER',
 ];
 for (const sql of migrations) {
   try { db.exec(sql); } catch (e) { /* column already exists */ }

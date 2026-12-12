@@ -110,6 +110,16 @@ export default function Dashboard() {
           <div className="text-3xl font-bold text-slate-800">{vacantes.length}</div>
           <div className="text-xs text-slate-500">sans réservation en cours</div>
         </Card>
+        {data.ventes && (
+          <Card title={from || to ? 'Ventes sur la période' : 'Ventes (total)'}>
+            <div className="text-3xl font-bold text-slate-800" data-testid="ventes-gains">{eur(data.ventes.gains)}</div>
+            <div className="text-xs text-slate-500">de gains (prix de vente − achat − frais)</div>
+            <div className="flex justify-between text-xs text-slate-600 mt-2">
+              <span>Vendues : <strong data-testid="ventes-quantite">{data.ventes.quantite}</strong></span>
+              <span>CA ventes : <strong>{eur(data.ventes.ca)}</strong></span>
+            </div>
+          </Card>
+        )}
         <Card title="Valeur du parc">
           <div className="text-3xl font-bold text-slate-800">{eur(data.valeur_parc)}</div>
           <div className="text-xs text-slate-500">prix d'achat cumulé</div>

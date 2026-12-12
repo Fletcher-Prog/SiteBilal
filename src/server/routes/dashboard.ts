@@ -19,12 +19,12 @@ export default function(db: any) {
       ? all(`SELECT b.id, 'booking' AS source, b.client_name, b.vitrine_id, b.montant, b.start_date AS date_ref, b.duration_months, b.tel_client, b.type_duree, v.model AS vitrine_model
              FROM bookings b LEFT JOIN vitrines v ON v.id = b.vitrine_id
              WHERE b.start_date >= ? AND b.start_date <= ?
-               AND b.etat != 'annulee'
+               AND b.contrat_id IS NULL AND b.etat != 'annulee'
                AND (b.etat != 'paye' OR b.date_paiement > ?)
              ORDER BY b.start_date DESC`, from, to, to)
       : all(`SELECT b.id, 'booking' AS source, b.client_name, b.vitrine_id, b.montant, b.start_date AS date_ref, b.duration_months, b.tel_client, b.type_duree, v.model AS vitrine_model
              FROM bookings b LEFT JOIN vitrines v ON v.id = b.vitrine_id
-             WHERE (b.etat IS NULL OR b.etat NOT IN ('paye','annulee'))
+             WHERE b.contrat_id IS NULL AND (b.etat IS NULL OR b.etat NOT IN ('paye','annulee'))
              ORDER BY b.start_date DESC`);
 
     const impayes_factures = hasDateFilter
@@ -44,9 +44,15 @@ export default function(db: any) {
     const dateFilter = `start_date >= ? AND start_date <= ?`;
     const ca_longue = one(`SELECT COALESCE(SUM(montant),0) AS s FROM bookings WHERE type_duree='longue' AND etat='paye' AND (date_paiement IS NULL OR date_paiement <= ?) AND ${dateFilter}`, to, from, to);
     const ca_courte = one(`SELECT COALESCE(SUM(montant),0) AS s FROM bookings WHERE type_duree='courte' AND etat='paye' AND (date_paiement IS NULL OR date_paiement <= ?) AND ${dateFilter}`, to, from, to);
-    const ca_booking = one(`SELECT COALESCE(SUM(montant),0) AS s FROM bookings WHERE ${dateFilter}`, from, to).s;
-    const ca_factures = one(`SELECT COALESCE(SUM(montant),0) AS s FROM factures WHERE statut = 'payee' AND (date_paiement IS NULL OR date_paiement <= ?) AND date_emission >= ? AND date_emission <= ?`, to, from, to).s;
+    // Réservations issues d'un contrat : comptées via leurs factures (pas de double comptage)
+    const ca_booking = one(`SELECT COALESCE(SUM(montant),0) AS s FROM bookings WHERE contrat_id IS NULL AND ${dateFilter}`, from, to).s;
+    const ca_factures = one(`SELECT COALESCE(SUM(montant),0) AS s FROM factures WHERE vente_id IS NULL AND statut = 'payee' AND (date_paiement IS NULL OR date_paiement <= ?) AND date_emission >= ? AND date_emission <= ?`, to, from, to).s;
     const ca_location = { total: ca_booking + ca_factures, objectif: 70000 };
+
+    // --- Ventes de vitrines sur la période ---
+    const ventes = one(`SELECT COUNT(*) AS quantite, COALESCE(SUM(prix_vente),0) AS ca,
+      COALESCE(SUM(COALESCE(prix_vente,0) - COALESCE(prix_achat,0) - COALESCE(frais,0)),0) AS gains
+      FROM ventes WHERE COALESCE(date_vente, '') >= ? AND COALESCE(date_vente, '') <= ?`, hasDateFilter ? from : '', to);
 
     // --- Trésorerie ---
     const treso = (qui: string) => ({
@@ -87,6 +93,7 @@ export default function(db: any) {
     res.json({
       impayes: { count: impayes_detail.length, total: impayes_detail.reduce((a: number, r: any) => a + (Number(r.montant) || 0), 0), detail: impayes_detail },
       ca_location, ca_longue: ca_longue.s, ca_courte: ca_courte.s,
+      ...(((req as any).user?.perms || []).includes('ventes') ? { ventes } : {}),
       ...(seesTreso ? {
         tresorerie_associes: (all('SELECT name FROM users WHERE associe = 1 AND active != 0 ORDER BY name COLLATE NOCASE') as { name: string }[]).map((a) => treso(a.name)),
         dernieres_operations,
